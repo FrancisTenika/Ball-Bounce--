@@ -34,6 +34,23 @@ const GAME_CONFIG = Object.freeze({
   targetHeight: 540
 });
 
+const LEVELS = Object.freeze(Array.from({ length: 15 }, (_, index) => {
+  const level = index + 1;
+  return {
+    name: `Neon Stage ${String(level).padStart(2, "0")}`,
+    paddleWidth: Math.max(72, 130 - level * 3),
+    gravity: 390 + level * 9,
+    ballSpeed: 175 + level * 7,
+    platforms: index === 0 ? [
+      { x: 330, y: 390, width: 300, height: 12, moving: false }
+    ] : [
+      { x: 80 + (level % 3) * 40, y: 360 - (level % 4) * 22, width: 170, height: 12, moving: level >= 8 },
+      { x: 390 + (level % 2) * 50, y: 300 + (level % 5) * 18, width: 160, height: 12, moving: level >= 6 },
+      { x: 710 - (level % 4) * 35, y: 420 - (level % 3) * 35, width: 150, height: 12, moving: level >= 10 }
+    ]
+  };
+}));
+
 const canvas = document.getElementById("gameCanvas");
 const context = canvas.getContext("2d");
 const openingScreen = document.getElementById("openingScreen");
@@ -47,20 +64,32 @@ const soundLabel = document.getElementById("soundLabel");
 const levelValue = document.getElementById("levelValue");
 const phaseValue = document.getElementById("phaseValue");
 const statusText = document.getElementById("statusText");
+const gameHud = document.getElementById("gameHud");
+const scoreValue = document.getElementById("scoreValue");
+const livesValue = document.getElementById("livesValue");
+const restartButton = document.getElementById("restartButton");
+const gameOverModal = document.getElementById("gameOverModal");
+const finalScore = document.getElementById("finalScore");
+const restartGameButton = document.getElementById("restartGameButton");
 
 const openingParticles = [];
 const gameplay = {
   started: false,
+  gameOver: false,
   soundEnabled: true,
   keys: new Set(),
   paddleX: 420,
   paddleWidth: 120,
   ballX: 480,
-  ballY: 240,
+  ballY: 210,
   ballVX: 175,
   ballVY: 210,
   radius: 18,
-  particles: []
+  particles: [],
+  score: 0,
+  lives: 3,
+  platforms: [],
+  currentLevel: 0
 };
 let previousTime = 0;
 let audioContext = null;
@@ -203,43 +232,104 @@ function emitGlow(x, y, color = "#35f2ff") {
   }
 }
 
-function updateGameplay(delta) {
-  if (gameplay.keys.has("ArrowLeft") || gameplay.keys.has("a")) gameplay.paddleX -= 430 * delta;
-  if (gameplay.keys.has("ArrowRight") || gameplay.keys.has("d")) gameplay.paddleX += 430 * delta;
+function updateHud() {
+  scoreValue.textContent = String(gameplay.score).padStart(4, "0");
+  livesValue.textContent = Array.from({ length: 3 }, (_, index) => index < gameplay.lives ? "●" : "○").join("  ");
+}
+
+function resetBall() {
+  gameplay.ballX = 480;
+  gameplay.ballY = 210;
+  gameplay.ballVX = gameplay.levelData ? gameplay.levelData.ballSpeed * (Math.random() > 0.5 ? 1 : -1) : 175;
+  gameplay.ballVY = -210;
+}
+
+function loseLife() {
+  if (gameplay.gameOver) return;
+  gameplay.lives -= 1;
+  gameplay.score = Math.max(0, gameplay.score - 50);
+  updateHud();
+  emitGlow(gameplay.ballX, 520, "#ff355e");
+  playTone(130, 0.24);
+
+  if (gameplay.lives <= 0) {
+    gameplay.gameOver = true;
+    gameplay.started = false;
+    finalScore.textContent = String(gameplay.score).padStart(4, "0");
+    gameOverModal.hidden = false;
+    restartButton.hidden = true;
+    statusText.textContent = "GAME OVER";
+  } else {
+    resetBall();
+    statusText.textContent = `LIVES LEFT // ${gameplay.lives}`;
+  }
+}
+
+function updateGameplay(delta, time) {
+  const level = gameplay.levelData;
+  if (!level || gameplay.gameOver) return;
+
+  if (gameplay.keys.has("ArrowLeft") || gameplay.keys.has("a")) gameplay.paddleX -= 470 * delta;
+  if (gameplay.keys.has("ArrowRight") || gameplay.keys.has("d")) gameplay.paddleX += 470 * delta;
   gameplay.paddleX = Math.max(20, Math.min(GAME_CONFIG.targetWidth - gameplay.paddleWidth - 20, gameplay.paddleX));
 
+  gameplay.ballVY += level.gravity * delta;
   gameplay.ballX += gameplay.ballVX * delta;
   gameplay.ballY += gameplay.ballVY * delta;
 
-  if (gameplay.ballX - gameplay.radius < 0 || gameplay.ballX + gameplay.radius > GAME_CONFIG.targetWidth) {
-    gameplay.ballVX *= -1;
-    gameplay.ballX = Math.max(gameplay.radius, Math.min(GAME_CONFIG.targetWidth - gameplay.radius, gameplay.ballX));
-    playTone(330);
+  if (gameplay.ballX - gameplay.radius < 0) {
+    gameplay.ballX = gameplay.radius;
+    gameplay.ballVX = Math.abs(gameplay.ballVX);
+    playTone(310);
+  }
+  if (gameplay.ballX + gameplay.radius > GAME_CONFIG.targetWidth) {
+    gameplay.ballX = GAME_CONFIG.targetWidth - gameplay.radius;
+    gameplay.ballVX = -Math.abs(gameplay.ballVX);
+    playTone(310);
   }
   if (gameplay.ballY - gameplay.radius < 0) {
+    gameplay.ballY = gameplay.radius;
     gameplay.ballVY = Math.abs(gameplay.ballVY);
     playTone(410);
   }
 
   const paddleY = 480;
-  if (gameplay.ballVY > 0 && gameplay.ballY + gameplay.radius >= paddleY && gameplay.ballY - gameplay.radius <= paddleY + 16 &&
+  if (gameplay.ballVY > 0 &&
+      gameplay.ballY + gameplay.radius >= paddleY &&
+      gameplay.ballY - gameplay.radius <= paddleY + 14 &&
       gameplay.ballX >= gameplay.paddleX && gameplay.ballX <= gameplay.paddleX + gameplay.paddleWidth) {
-    gameplay.ballVY = -Math.abs(gameplay.ballVY);
+    gameplay.ballY = paddleY - gameplay.radius;
+    gameplay.ballVY = -Math.max(340, Math.abs(gameplay.ballVY) * 0.92);
     const offset = (gameplay.ballX - (gameplay.paddleX + gameplay.paddleWidth / 2)) / (gameplay.paddleWidth / 2);
-    gameplay.ballVX += offset * 70;
+    gameplay.ballVX += offset * 115;
+    gameplay.ballVX = Math.max(-390, Math.min(390, gameplay.ballVX));
+    gameplay.score += 25;
+    updateHud();
     emitGlow(gameplay.ballX, paddleY, "#35f2ff");
     playTone(520 + Math.abs(offset) * 180);
   }
 
-  if (gameplay.ballY - gameplay.radius > GAME_CONFIG.targetHeight) {
-    gameplay.ballX = 480;
-    gameplay.ballY = 240;
-    gameplay.ballVX = 175;
-    gameplay.ballVY = 210;
-    statusText.textContent = "BALL RESTORE // TRY AGAIN";
+  for (const platform of gameplay.platforms) {
+    let platformX = platform.x;
+    if (platform.moving) platformX += Math.sin(time * 0.0012 + platform.y) * 65;
+
+    if (gameplay.ballVY > 0 &&
+        gameplay.ballY + gameplay.radius >= platform.y &&
+        gameplay.ballY - gameplay.radius <= platform.y + platform.height &&
+        gameplay.ballX + gameplay.radius >= platformX && gameplay.ballX - gameplay.radius <= platformX + platform.width) {
+      gameplay.ballY = platform.y - gameplay.radius;
+      gameplay.ballVY = -Math.max(330, Math.abs(gameplay.ballVY) * 0.88);
+      gameplay.score += 10;
+      updateHud();
+      emitGlow(gameplay.ballX, platform.y, "#ffe66d");
+      playTone(470);
+    }
   }
 
+  if (gameplay.ballY - gameplay.radius > GAME_CONFIG.targetHeight) loseLife();
+
   for (const particle of gameplay.particles) {
+    particle.vy += 220 * delta;
     particle.x += particle.vx * delta;
     particle.y += particle.vy * delta;
     particle.life -= 1.8 * delta;
@@ -247,8 +337,27 @@ function updateGameplay(delta) {
   gameplay.particles = gameplay.particles.filter((particle) => particle.life > 0);
 }
 
-function drawGameplay() {
+function drawPlatforms(time) {
+  for (const platform of gameplay.platforms) {
+    const x = platform.x + (platform.moving ? Math.sin(time * 0.0012 + platform.y) * 65 : 0);
+    context.save();
+    context.shadowColor = "#ff4fd8";
+    context.shadowBlur = 18;
+    const gradient = context.createLinearGradient(x, platform.y, x + platform.width, platform.y);
+    gradient.addColorStop(0, "#713cff");
+    gradient.addColorStop(0.5, "#ff4fd8");
+    gradient.addColorStop(1, "#35f2ff");
+    context.fillStyle = gradient;
+    context.fillRect(x, platform.y, platform.width, platform.height);
+    context.fillStyle = "rgba(255,255,255,0.72)";
+    context.fillRect(x + 8, platform.y + 2, platform.width - 16, 2);
+    context.restore();
+  }
+}
+
+function drawGameplay(time) {
   const paddleY = 480;
+  drawPlatforms(time);
 
   context.save();
   context.shadowColor = "#35f2ff";
@@ -290,11 +399,13 @@ function animate(time) {
   previousTime = time;
   drawBackground(time);
 
-  if (!gameplay.started) {
+  if (!gameplay.started && !gameplay.gameOver) {
     drawOpeningBall(time);
+  } else if (gameplay.started) {
+    updateGameplay(delta, time);
+    drawGameplay(time);
   } else {
-    updateGameplay(delta);
-    drawGameplay();
+    drawGameplay(time);
   }
 
   requestAnimationFrame(animate);
@@ -305,11 +416,47 @@ function closeGuideModal() {
   guideButton.focus();
 }
 
+function loadLevel(levelIndex = 0) {
+  const level = LEVELS[levelIndex];
+  gameplay.currentLevel = levelIndex;
+  gameplay.levelData = level;
+  gameplay.paddleWidth = level.paddleWidth;
+  gameplay.paddleX = (GAME_CONFIG.targetWidth - gameplay.paddleWidth) / 2;
+  gameplay.platforms = level.platforms.map((platform) => ({ ...platform }));
+  levelValue.textContent = String(levelIndex + 1).padStart(2, "0");
+  statusText.textContent = `${level.name.toUpperCase()} // ACTIVE`;
+  resetBall();
+  updateHud();
+}
+
+function restartGame() {
+  gameplay.started = true;
+  gameplay.gameOver = false;
+  gameplay.score = 0;
+  gameplay.lives = 3;
+  gameplay.keys.clear();
+  gameOverModal.hidden = true;
+  openingScreen.classList.add("hidden");
+  guideModal.hidden = true;
+  gameHud.hidden = false;
+  restartButton.hidden = false;
+  loadLevel(0);
+  statusText.textContent = "GAME ACTIVE";
+  playTone(620, 0.12);
+}
+
 function startGame() {
   if (gameplay.started) return;
+  if (gameplay.gameOver) {
+    restartGame();
+    return;
+  }
   gameplay.started = true;
   openingScreen.classList.add("hidden");
   guideModal.hidden = true;
+  gameHud.hidden = false;
+  restartButton.hidden = false;
+  loadLevel(0);
   statusText.textContent = "GAME ACTIVE";
   playTone(620, 0.12);
   canvas.focus?.();
@@ -327,13 +474,17 @@ function initializeGame() {
   levelValue.textContent = String(GAME_CONFIG.level).padStart(2, "0");
   phaseValue.textContent = String(GAME_CONFIG.phase).padStart(2, "0");
   statusText.textContent = "SYSTEM READY";
+  gameplay.levelData = LEVELS[0];
   createOpeningParticles();
   resizeCanvas();
+  updateHud();
   requestAnimationFrame(animate);
 }
 
 startButton.addEventListener("click", startGame);
 guideStartButton.addEventListener("click", startGame);
+restartButton.addEventListener("click", restartGame);
+restartGameButton.addEventListener("click", restartGame);
 guideButton.addEventListener("click", () => {
   guideModal.hidden = false;
   closeGuide.focus();
@@ -348,10 +499,15 @@ window.addEventListener("keydown", (event) => {
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
   gameplay.keys.add(key);
   if (event.key === "Escape" && !guideModal.hidden) closeGuideModal();
+  if (event.key === "r" || event.key === "R") restartGame();
 });
 window.addEventListener("keyup", (event) => {
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
   gameplay.keys.delete(key);
+});
+canvas.addEventListener("pointerdown", (event) => {
+  if (!gameplay.started) return;
+  canvas.setPointerCapture?.(event.pointerId);
 });
 canvas.addEventListener("pointermove", (event) => {
   if (!gameplay.started) return;

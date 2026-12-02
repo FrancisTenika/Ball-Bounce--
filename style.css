@@ -242,6 +242,55 @@ kbd { border: 1px solid #75688e; border-radius: 4px; padding: 1px 5px; color: va
 }
 .status-bar strong { margin: 0 4px; color: var(--yellow); }
 
+.game-hud {
+  position: absolute;
+  z-index: 12;
+  top: 16px;
+  left: 18px;
+  right: 18px;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.game-hud div { display: grid; gap: 2px; }
+.game-hud span { color: #9e94b9; font-size: 0.58rem; font-weight: 900; letter-spacing: 0.18em; }
+.game-hud strong { color: var(--yellow); font-size: 1.08rem; letter-spacing: 0.12em; text-shadow: 0 0 14px rgba(255,230,109,0.55); }
+.game-hud .hud-lives { text-align: right; }
+.hud-lives strong { color: var(--pink); text-shadow: 0 0 14px rgba(255,79,216,0.65); }
+
+.restart-button {
+  position: absolute;
+  z-index: 13;
+  right: 18px;
+  bottom: 16px;
+  width: 42px;
+  height: 42px;
+  border: 1px solid rgba(53,242,255,0.55);
+  border-radius: 50%;
+  color: var(--cyan);
+  background: rgba(9,3,30,0.82);
+  box-shadow: 0 0 16px rgba(53,242,255,0.18);
+  cursor: pointer;
+  font-size: 1.35rem;
+}
+.restart-button:hover { background: rgba(53,242,255,0.12); box-shadow: 0 0 22px rgba(53,242,255,0.42); }
+
+.game-over-modal {
+  position: absolute;
+  inset: 0;
+  z-index: 35;
+  display: grid;
+  place-items: center;
+  background: rgba(5,2,20,0.86);
+  backdrop-filter: blur(7px);
+}
+.game-over-modal[hidden] { display: none; }
+.game-over-card { width: min(420px, 82%); border: 1px solid rgba(255,79,216,0.48); border-radius: 16px; padding: 34px 24px; text-align: center; background: linear-gradient(145deg, rgba(23,8,61,0.98), rgba(8,3,29,0.98)); box-shadow: 0 0 45px rgba(255,79,216,0.16); }
+.game-over-card h2 { margin: 0 0 14px; color: var(--pink); font-size: clamp(2rem, 6vw, 3.5rem); text-shadow: 0 0 22px rgba(255,79,216,0.7); }
+.game-over-score { margin: 0 0 22px; color: #aaa0c3; letter-spacing: 0.16em; }
+.game-over-score strong { color: var(--yellow); }
+.game-over-card .start-button { margin: auto; }
+
 @keyframes titleFloat { 0%, 100% { transform: translateY(0) skewX(-2deg); } 50% { transform: translateY(-7px) skewX(2deg); } }
 @keyframes starPulse { to { opacity: 1; filter: drop-shadow(0 0 8px currentColor); } }
 

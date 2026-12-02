@@ -77,6 +77,22 @@
         </div>
       </div>
 
+      <div id="gameHud" class="game-hud" aria-live="polite" hidden>
+        <div><span>SCORE</span><strong id="scoreValue">0000</strong></div>
+        <div class="hud-lives"><span>LIVES</span><strong id="livesValue">● ● ●</strong></div>
+      </div>
+
+      <button id="restartButton" class="restart-button" type="button" aria-label="Restart game" hidden>↻</button>
+
+      <div id="gameOverModal" class="game-over-modal" role="dialog" aria-modal="true" aria-labelledby="gameOverTitle" hidden>
+        <div class="game-over-card">
+          <p class="eyebrow">RUN TERMINATED</p>
+          <h2 id="gameOverTitle">GAME OVER</h2>
+          <p class="game-over-score">SCORE <strong id="finalScore">0000</strong></p>
+          <button id="restartGameButton" class="start-button" type="button"><span>RESTART</span><b aria-hidden="true">↻</b></button>
+        </div>
+      </div>
+
       <div class="scanlines" aria-hidden="true"></div>
     </section>
 
