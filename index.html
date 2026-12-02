@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#09031e">
+  <title>Ball Bounce — Neon Arcade</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="arcade-shell">
+    <header class="game-header">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <h1>BALL <strong>BOUNCE</strong></h1>
+      </div>
+      <div class="level-readout" aria-label="Current level">
+        <span>LEVEL</span>
+        <strong id="levelValue">01</strong>
+        <small>/ 15</small>
+      </div>
+    </header>
+
+    <section class="game-frame" aria-label="Ball Bounce game">
+      <canvas id="gameCanvas" width="960" height="540">
+        Your browser does not support HTML5 canvas.
+      </canvas>
+      <div class="scanlines" aria-hidden="true"></div>
+    </section>
+
+    <footer class="status-bar">
+      <p><span class="status-dot" aria-hidden="true"></span><span id="statusText">SYSTEM READY</span></p>
+      <p>PHASE <strong id="phaseValue">01</strong> / 25</p>
+    </footer>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
