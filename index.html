@@ -79,10 +79,20 @@
 
       <div id="gameHud" class="game-hud" aria-live="polite" hidden>
         <div><span>SCORE</span><strong id="scoreValue">0000</strong></div>
+        <div class="hud-objective"><span id="objectiveLabel">OBJECTIVE</span><strong id="objectiveValue">HIT 1 TARGET</strong></div>
         <div class="hud-lives"><span>LIVES</span><strong id="livesValue">● ● ●</strong></div>
       </div>
 
       <button id="restartButton" class="restart-button" type="button" aria-label="Restart game" hidden>↻</button>
+
+      <div id="levelCompleteModal" class="game-over-modal" role="dialog" aria-modal="true" aria-labelledby="levelCompleteTitle" hidden>
+        <div class="game-over-card">
+          <p class="eyebrow">LEVEL SECURED</p>
+          <h2 id="levelCompleteTitle">COMPLETE</h2>
+          <p class="game-over-score">NEXT STAGE <strong id="completeLevelValue">02</strong></p>
+          <button id="nextLevelButton" class="start-button" type="button"><span>NEXT LEVEL</span><b aria-hidden="true">›</b></button>
+        </div>
+      </div>
 
       <div id="gameOverModal" class="game-over-modal" role="dialog" aria-modal="true" aria-labelledby="gameOverTitle" hidden>
         <div class="game-over-card">

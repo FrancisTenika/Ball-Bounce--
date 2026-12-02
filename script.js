@@ -34,22 +34,65 @@ const GAME_CONFIG = Object.freeze({
   targetHeight: 540
 });
 
-const LEVELS = Object.freeze(Array.from({ length: 15 }, (_, index) => {
-  const level = index + 1;
-  return {
-    name: `Neon Stage ${String(level).padStart(2, "0")}`,
-    paddleWidth: Math.max(72, 130 - level * 3),
-    gravity: 390 + level * 9,
-    ballSpeed: 175 + level * 7,
-    platforms: index === 0 ? [
-      { x: 330, y: 390, width: 300, height: 12, moving: false }
-    ] : [
-      { x: 80 + (level % 3) * 40, y: 360 - (level % 4) * 22, width: 170, height: 12, moving: level >= 8 },
-      { x: 390 + (level % 2) * 50, y: 300 + (level % 5) * 18, width: 160, height: 12, moving: level >= 6 },
-      { x: 710 - (level % 4) * 35, y: 420 - (level % 3) * 35, width: 150, height: 12, moving: level >= 10 }
+const LEVELS = Object.freeze([
+  {
+    name: "Two-Step Signal",
+    objective: "Activate the neon target",
+    paddleWidth: 124,
+    gravity: 410,
+    ballSpeed: 182,
+    platforms: [
+      { x: 230, y: 410, width: 210, height: 12, moving: false },
+      { x: 520, y: 330, width: 210, height: 12, moving: false },
+      { x: 720, y: 250, width: 170, height: 12, moving: true, range: 28, speed: 0.001 }
+    ],
+    obstacles: [{ x: 445, y: 235, width: 34, height: 34, shape: "diamond" }],
+    targets: [{ x: 605, y: 292, radius: 22, active: true }],
+    hazards: []
+  },
+  {
+    name: "Twin Pulse",
+    objective: "Activate both targets",
+    paddleWidth: 112,
+    gravity: 430,
+    ballSpeed: 194,
+    platforms: [
+      { x: 120, y: 390, width: 150, height: 12, moving: true, range: 50, speed: 0.0015 },
+      { x: 405, y: 330, width: 150, height: 12, moving: true, range: 45, speed: 0.0018 },
+      { x: 690, y: 390, width: 150, height: 12, moving: true, range: 50, speed: 0.0013 }
+    ],
+    obstacles: [{ x: 456, y: 210, width: 48, height: 48, shape: "square" }],
+    targets: [
+      { x: 195, y: 352, radius: 20, active: true },
+      { x: 765, y: 352, radius: 20, active: true }
+    ],
+    hazards: [
+      { x: 120, y: 175, width: 720, height: 10, direction: 1 },
+      { x: 300, y: 465, width: 360, height: 10, direction: -1 }
     ]
-  };
-}));
+  },
+  ...Array.from({ length: 13 }, (_, index) => {
+    const level = index + 3;
+    return {
+      name: `Neon Stage ${String(level).padStart(2, "0")}`,
+      objective: level % 2 === 0 ? "Activate both targets" : "Activate the neon target",
+      paddleWidth: Math.max(72, 130 - level * 3),
+      gravity: 390 + level * 9,
+      ballSpeed: 175 + level * 7,
+      platforms: [
+        { x: 80 + (level % 3) * 40, y: 360 - (level % 4) * 22, width: 170, height: 12, moving: level >= 8 },
+        { x: 390 + (level % 2) * 50, y: 300 + (level % 5) * 18, width: 160, height: 12, moving: level >= 6 },
+        { x: 710 - (level % 4) * 35, y: 420 - (level % 3) * 35, width: 150, height: 12, moving: level >= 10 }
+      ],
+      obstacles: [{ x: 430, y: 230, width: 32, height: 32, shape: "diamond" }],
+      targets: level % 2 === 0 ? [
+        { x: 160, y: 300, radius: 18, active: true },
+        { x: 800, y: 300, radius: 18, active: true }
+      ] : [{ x: 480, y: 170, radius: 20, active: true }],
+      hazards: level >= 8 ? [{ x: 120, y: 450, width: 720, height: 8, direction: 1 }] : []
+    };
+  })
+]);
 
 const canvas = document.getElementById("gameCanvas");
 const context = canvas.getContext("2d");
@@ -71,6 +114,10 @@ const restartButton = document.getElementById("restartButton");
 const gameOverModal = document.getElementById("gameOverModal");
 const finalScore = document.getElementById("finalScore");
 const restartGameButton = document.getElementById("restartGameButton");
+const objectiveValue = document.getElementById("objectiveValue");
+const levelCompleteModal = document.getElementById("levelCompleteModal");
+const completeLevelValue = document.getElementById("completeLevelValue");
+const nextLevelButton = document.getElementById("nextLevelButton");
 
 const openingParticles = [];
 const gameplay = {
@@ -89,10 +136,19 @@ const gameplay = {
   score: 0,
   lives: 3,
   platforms: [],
-  currentLevel: 0
+  obstacles: [],
+  targets: [],
+  hazards: [],
+  currentLevel: 0,
+  unlockedLevel: 0,
+  levelComplete: false
 };
-let previousTime = 0;
-let audioContext = null;
+
+try {
+  gameplay.unlockedLevel = Math.min(14, Math.max(0, Number(localStorage.getItem("ballBounceUnlocked") || 0)));
+} catch (_error) {
+  gameplay.unlockedLevel = 0;
+}
 
 const palette = ["#35f2ff", "#ff4fd8", "#ffe66d", "#9a7cff"];
 
@@ -235,6 +291,53 @@ function emitGlow(x, y, color = "#35f2ff") {
 function updateHud() {
   scoreValue.textContent = String(gameplay.score).padStart(4, "0");
   livesValue.textContent = Array.from({ length: 3 }, (_, index) => index < gameplay.lives ? "●" : "○").join("  ");
+  if (objectiveValue) {
+    const remaining = gameplay.targets.filter((target) => target.active).length;
+    objectiveValue.textContent = remaining > 0 ? `${remaining} TARGET${remaining === 1 ? "" : "S"} LEFT` : "COMPLETE";
+  }
+}
+
+function completeLevel() {
+  if (gameplay.levelComplete) return;
+  gameplay.levelComplete = true;
+  gameplay.started = false;
+  gameplay.score += 500;
+  updateHud();
+
+  if (gameplay.currentLevel < 14) {
+    gameplay.unlockedLevel = Math.max(gameplay.unlockedLevel, gameplay.currentLevel + 1);
+    try { localStorage.setItem("ballBounceUnlocked", String(gameplay.unlockedLevel)); } catch (_error) {}
+  }
+
+  completeLevelValue.textContent = gameplay.currentLevel < 14
+    ? String(gameplay.currentLevel + 2).padStart(2, "0")
+    : "FINAL";
+  nextLevelButton.querySelector("span").textContent = gameplay.currentLevel < 14 ? "NEXT LEVEL" : "LEVEL SELECT";
+  levelCompleteModal.hidden = false;
+  restartButton.hidden = true;
+  statusText.textContent = `LEVEL ${String(gameplay.currentLevel + 1).padStart(2, "0")} COMPLETE`;
+  playTone(760, 0.18);
+}
+
+function hitTarget(target) {
+  if (!target.active) return;
+  target.active = false;
+  gameplay.score += 250;
+  emitGlow(target.x, target.y, "#ffe66d");
+  playTone(680, 0.12);
+  updateHud();
+  if (gameplay.targets.every((item) => !item.active)) completeLevel();
+}
+
+function movingPlatformX(platform, time) {
+  return platform.x + (platform.moving
+    ? Math.sin(time * (platform.speed || 0.0012) + platform.y) * (platform.range || 65)
+    : 0);
+}
+
+function getHazardY(hazard, time) {
+  if (!hazard.direction) return hazard.y;
+  return hazard.y + Math.sin(time * 0.0025) * 36 * hazard.direction;
 }
 
 function resetBall() {
@@ -310,8 +413,7 @@ function updateGameplay(delta, time) {
   }
 
   for (const platform of gameplay.platforms) {
-    let platformX = platform.x;
-    if (platform.moving) platformX += Math.sin(time * 0.0012 + platform.y) * 65;
+    const platformX = movingPlatformX(platform, time);
 
     if (gameplay.ballVY > 0 &&
         gameplay.ballY + gameplay.radius >= platform.y &&
@@ -324,6 +426,43 @@ function updateGameplay(delta, time) {
       emitGlow(gameplay.ballX, platform.y, "#ffe66d");
       playTone(470);
     }
+  }
+
+  for (const obstacle of gameplay.obstacles) {
+    const nearestX = Math.max(obstacle.x, Math.min(gameplay.ballX, obstacle.x + obstacle.width));
+    const nearestY = Math.max(obstacle.y, Math.min(gameplay.ballY, obstacle.y + obstacle.height));
+    const dx = gameplay.ballX - nearestX;
+    const dy = gameplay.ballY - nearestY;
+    if (dx * dx + dy * dy < gameplay.radius * gameplay.radius) {
+      gameplay.ballVX *= -1;
+      gameplay.ballVY = -Math.abs(gameplay.ballVY);
+      gameplay.ballX += gameplay.ballVX * delta * 2;
+      gameplay.ballY += gameplay.ballVY * delta * 2;
+      gameplay.score = Math.max(0, gameplay.score - 5);
+      updateHud();
+      emitGlow(gameplay.ballX, gameplay.ballY, "#ff355e");
+      playTone(220);
+    }
+  }
+
+  for (const hazard of gameplay.hazards) {
+    const hazardY = getHazardY(hazard, time);
+    if (gameplay.ballX + gameplay.radius >= hazard.x && gameplay.ballX - gameplay.radius <= hazard.x + hazard.width &&
+        gameplay.ballY + gameplay.radius >= hazardY && gameplay.ballY - gameplay.radius <= hazardY + hazard.height) {
+      gameplay.ballVY *= -0.9;
+      gameplay.ballVX += hazard.direction * 25;
+      gameplay.score = Math.max(0, gameplay.score - 20);
+      updateHud();
+      emitGlow(gameplay.ballX, hazardY, "#ff355e");
+      playTone(170);
+    }
+  }
+
+  for (const target of gameplay.targets) {
+    if (!target.active) continue;
+    const dx = gameplay.ballX - target.x;
+    const dy = gameplay.ballY - target.y;
+    if (dx * dx + dy * dy <= (gameplay.radius + target.radius) ** 2) hitTarget(target);
   }
 
   if (gameplay.ballY - gameplay.radius > GAME_CONFIG.targetHeight) loseLife();
@@ -339,7 +478,7 @@ function updateGameplay(delta, time) {
 
 function drawPlatforms(time) {
   for (const platform of gameplay.platforms) {
-    const x = platform.x + (platform.moving ? Math.sin(time * 0.0012 + platform.y) * 65 : 0);
+    const x = movingPlatformX(platform, time);
     context.save();
     context.shadowColor = "#ff4fd8";
     context.shadowBlur = 18;
@@ -355,9 +494,59 @@ function drawPlatforms(time) {
   }
 }
 
+function drawLevelObjects(time) {
+  for (const obstacle of gameplay.obstacles) {
+    context.save();
+    context.translate(obstacle.x + obstacle.width / 2, obstacle.y + obstacle.height / 2);
+    context.rotate(Math.PI / 4);
+    context.shadowColor = "#ff355e";
+    context.shadowBlur = 16;
+    context.fillStyle = "rgba(255,53,94,0.18)";
+    context.strokeStyle = "#ff355e";
+    context.lineWidth = 3;
+    context.fillRect(-obstacle.width / 2, -obstacle.height / 2, obstacle.width, obstacle.height);
+    context.strokeRect(-obstacle.width / 2, -obstacle.height / 2, obstacle.width, obstacle.height);
+    context.restore();
+  }
+
+  for (const hazard of gameplay.hazards) {
+    const y = getHazardY(hazard, time);
+    context.save();
+    context.fillStyle = "#ff355e";
+    context.shadowColor = "#ff355e";
+    context.shadowBlur = 18;
+    context.fillRect(hazard.x, y, hazard.width, hazard.height);
+    context.fillStyle = "rgba(255,255,255,0.7)";
+    for (let x = hazard.x; x < hazard.x + hazard.width; x += 16) {
+      context.fillRect(x, y + 3, 7, 2);
+    }
+    context.restore();
+  }
+
+  for (const target of gameplay.targets) {
+    context.save();
+    context.translate(target.x, target.y);
+    context.rotate(time * 0.001);
+    context.shadowColor = target.active ? "#ffe66d" : "#35f2ff";
+    context.shadowBlur = target.active ? 24 : 12;
+    context.strokeStyle = target.active ? "#ffe66d" : "#35f2ff";
+    context.lineWidth = target.active ? 5 : 2;
+    context.globalAlpha = target.active ? 1 : 0.35;
+    context.beginPath();
+    context.arc(0, 0, target.radius, 0, Math.PI * 2);
+    context.stroke();
+    context.beginPath();
+    context.moveTo(-target.radius - 8, 0); context.lineTo(target.radius + 8, 0);
+    context.moveTo(0, -target.radius - 8); context.lineTo(0, target.radius + 8);
+    context.stroke();
+    context.restore();
+  }
+}
+
 function drawGameplay(time) {
   const paddleY = 480;
   drawPlatforms(time);
+  drawLevelObjects(time);
 
   context.save();
   context.shadowColor = "#35f2ff";
@@ -399,7 +588,7 @@ function animate(time) {
   previousTime = time;
   drawBackground(time);
 
-  if (!gameplay.started && !gameplay.gameOver) {
+  if (!gameplay.started && !gameplay.gameOver && !gameplay.levelComplete) {
     drawOpeningBall(time);
   } else if (gameplay.started) {
     updateGameplay(delta, time);
@@ -423,6 +612,11 @@ function loadLevel(levelIndex = 0) {
   gameplay.paddleWidth = level.paddleWidth;
   gameplay.paddleX = (GAME_CONFIG.targetWidth - gameplay.paddleWidth) / 2;
   gameplay.platforms = level.platforms.map((platform) => ({ ...platform }));
+  gameplay.obstacles = level.obstacles.map((obstacle) => ({ ...obstacle }));
+  gameplay.targets = level.targets.map((target) => ({ ...target }));
+  gameplay.hazards = level.hazards.map((hazard) => ({ ...hazard }));
+  gameplay.levelComplete = false;
+  objectiveValue.textContent = level.objective.toUpperCase();
   levelValue.textContent = String(levelIndex + 1).padStart(2, "0");
   statusText.textContent = `${level.name.toUpperCase()} // ACTIVE`;
   resetBall();
@@ -485,6 +679,20 @@ startButton.addEventListener("click", startGame);
 guideStartButton.addEventListener("click", startGame);
 restartButton.addEventListener("click", restartGame);
 restartGameButton.addEventListener("click", restartGame);
+nextLevelButton.addEventListener("click", () => {
+  if (gameplay.currentLevel >= LEVELS.length - 1) {
+    levelCompleteModal.hidden = true;
+    loadLevel(gameplay.unlockedLevel);
+  } else {
+    const nextIndex = gameplay.currentLevel + 1;
+    if (nextIndex > gameplay.unlockedLevel) return;
+    levelCompleteModal.hidden = true;
+    gameplay.started = true;
+    restartButton.hidden = false;
+    loadLevel(nextIndex);
+  }
+  statusText.textContent = "GAME ACTIVE";
+});
 guideButton.addEventListener("click", () => {
   guideModal.hidden = false;
   closeGuide.focus();
