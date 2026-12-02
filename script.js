@@ -44,7 +44,7 @@ const LEVELS = Object.freeze([
     platforms: [
       { x: 230, y: 410, width: 210, height: 12, moving: false },
       { x: 520, y: 330, width: 210, height: 12, moving: false },
-      { x: 720, y: 250, width: 170, height: 12, moving: true, range: 28, speed: 0.001 }
+      { x: 720, y: 250, width: 170, height: 12, moving: true, range: 28, rangeY: 18, speed: 0.001 }
     ],
     obstacles: [{ x: 445, y: 235, width: 34, height: 34, shape: "diamond" }],
     targets: [{ x: 605, y: 292, radius: 22, active: true }],
@@ -57,9 +57,9 @@ const LEVELS = Object.freeze([
     gravity: 430,
     ballSpeed: 194,
     platforms: [
-      { x: 120, y: 390, width: 150, height: 12, moving: true, range: 50, speed: 0.0015 },
-      { x: 405, y: 330, width: 150, height: 12, moving: true, range: 45, speed: 0.0018 },
-      { x: 690, y: 390, width: 150, height: 12, moving: true, range: 50, speed: 0.0013 }
+      { x: 120, y: 390, width: 150, height: 12, moving: true, range: 50, rangeY: 12, speed: 0.0015 },
+      { x: 405, y: 330, width: 150, height: 12, moving: true, range: 45, rangeY: 10, speed: 0.0018 },
+      { x: 690, y: 390, width: 150, height: 12, moving: true, range: 50, rangeY: 16, speed: 0.0013 }
     ],
     obstacles: [{ x: 456, y: 210, width: 48, height: 48, shape: "square" }],
     targets: [
@@ -67,12 +67,58 @@ const LEVELS = Object.freeze([
       { x: 765, y: 352, radius: 20, active: true }
     ],
     hazards: [
-      { x: 120, y: 175, width: 720, height: 10, direction: 1 },
-      { x: 300, y: 465, width: 360, height: 10, direction: -1 }
+      { x: 120, y: 175, width: 720, height: 10, direction: 1, timed: false },
+      { x: 300, y: 465, width: 360, height: 10, direction: -1, timed: false }
     ]
   },
-  ...Array.from({ length: 13 }, (_, index) => {
-    const level = index + 3;
+  {
+    name: "Shifting Rift",
+    objective: "Hit the split targets before the rift closes",
+    paddleWidth: 104,
+    gravity: 445,
+    ballSpeed: 205,
+    platforms: [
+      { x: 95, y: 400, width: 170, height: 12, moving: true, range: 85, rangeY: 28, speed: 0.0019, phase: 0.2 },
+      { x: 370, y: 335, width: 125, height: 12, moving: true, range: 105, rangeY: 38, speed: 0.0023, phase: 1.7 },
+      { x: 690, y: 270, width: 165, height: 12, moving: true, range: 70, rangeY: 32, speed: 0.0016, phase: 3.1 }
+    ],
+    obstacles: [
+      { x: 310, y: 220, width: 38, height: 38, shape: "diamond" },
+      { x: 610, y: 410, width: 42, height: 42, shape: "square" }
+    ],
+    targets: [
+      { x: 185, y: 260, radius: 20, active: true },
+      { x: 790, y: 220, radius: 20, active: true }
+    ],
+    hazards: [{ x: 150, y: 160, width: 660, height: 9, direction: 1, timed: true, interval: 2200, phase: 300 }]
+  },
+  {
+    name: "Velocity Lock",
+    objective: "Survive the speed surge and activate both cores",
+    paddleWidth: 92,
+    gravity: 470,
+    ballSpeed: 220,
+    platforms: [
+      { x: 120, y: 405, width: 112, height: 11, moving: true, range: 42, rangeY: 18, speed: 0.0022 },
+      { x: 420, y: 340, width: 105, height: 11, moving: true, range: 38, rangeY: 24, speed: 0.0026 },
+      { x: 728, y: 405, width: 112, height: 11, moving: true, range: 42, rangeY: 18, speed: 0.0021 }
+    ],
+    obstacles: [
+      { x: 260, y: 250, width: 34, height: 34, shape: "diamond" },
+      { x: 665, y: 250, width: 34, height: 34, shape: "diamond" }
+    ],
+    targets: [
+      { x: 300, y: 190, radius: 18, active: true },
+      { x: 660, y: 190, radius: 18, active: true }
+    ],
+    hazards: [
+      { x: 180, y: 290, width: 210, height: 9, direction: 1, timed: true, interval: 1800, phase: 0 },
+      { x: 570, y: 290, width: 210, height: 9, direction: -1, timed: true, interval: 1500, phase: 700 }
+    ],
+    speedRamp: 7
+  },
+  ...Array.from({ length: 11 }, (_, index) => {
+    const level = index + 5;
     return {
       name: `Neon Stage ${String(level).padStart(2, "0")}`,
       objective: level % 2 === 0 ? "Activate both targets" : "Activate the neon target",
@@ -80,16 +126,17 @@ const LEVELS = Object.freeze([
       gravity: 390 + level * 9,
       ballSpeed: 175 + level * 7,
       platforms: [
-        { x: 80 + (level % 3) * 40, y: 360 - (level % 4) * 22, width: 170, height: 12, moving: level >= 8 },
-        { x: 390 + (level % 2) * 50, y: 300 + (level % 5) * 18, width: 160, height: 12, moving: level >= 6 },
-        { x: 710 - (level % 4) * 35, y: 420 - (level % 3) * 35, width: 150, height: 12, moving: level >= 10 }
+        { x: 80 + (level % 3) * 40, y: 360 - (level % 4) * 22, width: 170 - level * 2, height: 12, moving: level >= 7, range: 35 + level, rangeY: 14 + level / 2, speed: 0.0012 + level * 0.00008 },
+        { x: 390 + (level % 2) * 50, y: 300 + (level % 5) * 18, width: 160 - level * 2, height: 12, moving: level >= 6, range: 30 + level, rangeY: 12, speed: 0.0014 + level * 0.00007 },
+        { x: 710 - (level % 4) * 35, y: 420 - (level % 3) * 35, width: 150 - level * 2, height: 12, moving: level >= 10, range: 40, rangeY: 18, speed: 0.0013 }
       ],
       obstacles: [{ x: 430, y: 230, width: 32, height: 32, shape: "diamond" }],
       targets: level % 2 === 0 ? [
         { x: 160, y: 300, radius: 18, active: true },
         { x: 800, y: 300, radius: 18, active: true }
       ] : [{ x: 480, y: 170, radius: 20, active: true }],
-      hazards: level >= 8 ? [{ x: 120, y: 450, width: 720, height: 8, direction: 1 }] : []
+      hazards: level >= 8 ? [{ x: 120, y: 450, width: 720, height: 8, direction: 1, timed: true, interval: 1900 - level * 35, phase: level * 90 }] : [],
+      speedRamp: level >= 11 ? 5 : 0
     };
   })
 ]);
@@ -151,6 +198,8 @@ try {
 }
 
 const palette = ["#35f2ff", "#ff4fd8", "#ffe66d", "#9a7cff"];
+let previousTime = 0;
+let audioContext = null;
 
 function resizeCanvas() {
   const rect = canvas.getBoundingClientRect();
@@ -330,14 +379,24 @@ function hitTarget(target) {
 }
 
 function movingPlatformX(platform, time) {
+  const phase = platform.phase || platform.y;
   return platform.x + (platform.moving
-    ? Math.sin(time * (platform.speed || 0.0012) + platform.y) * (platform.range || 65)
+    ? Math.sin(time * (platform.speed || 0.0012) + phase) * (platform.range || 65)
     : 0);
+}
+
+function movingPlatformY(platform, time) {
+  if (!platform.moving || !platform.rangeY) return platform.y;
+  return platform.y + Math.cos(time * (platform.speed || 0.0012) * 0.72 + (platform.phase || platform.y)) * platform.rangeY;
 }
 
 function getHazardY(hazard, time) {
   if (!hazard.direction) return hazard.y;
-  return hazard.y + Math.sin(time * 0.0025) * 36 * hazard.direction;
+  const wave = Math.sin(time * 0.0025 + (hazard.phase || 0)) * 36 * hazard.direction;
+  if (!hazard.timed) return hazard.y + wave;
+  const interval = hazard.interval || 2000;
+  const elapsed = (time + (hazard.phase || 0)) % (interval * 2);
+  return elapsed > interval ? -1000 : hazard.y + wave * 0.35;
 }
 
 function resetBall() {
@@ -380,6 +439,11 @@ function updateGameplay(delta, time) {
   gameplay.ballX += gameplay.ballVX * delta;
   gameplay.ballY += gameplay.ballVY * delta;
 
+  if (level.speedRamp) {
+    const horizontalDirection = Math.sign(gameplay.ballVX) || 1;
+    gameplay.ballVX = Math.max(-520, Math.min(520, gameplay.ballVX + horizontalDirection * level.speedRamp * delta));
+  }
+
   if (gameplay.ballX - gameplay.radius < 0) {
     gameplay.ballX = gameplay.radius;
     gameplay.ballVX = Math.abs(gameplay.ballVX);
@@ -414,16 +478,17 @@ function updateGameplay(delta, time) {
 
   for (const platform of gameplay.platforms) {
     const platformX = movingPlatformX(platform, time);
+    const platformY = movingPlatformY(platform, time);
 
     if (gameplay.ballVY > 0 &&
-        gameplay.ballY + gameplay.radius >= platform.y &&
-        gameplay.ballY - gameplay.radius <= platform.y + platform.height &&
+        gameplay.ballY + gameplay.radius >= platformY &&
+        gameplay.ballY - gameplay.radius <= platformY + platform.height &&
         gameplay.ballX + gameplay.radius >= platformX && gameplay.ballX - gameplay.radius <= platformX + platform.width) {
-      gameplay.ballY = platform.y - gameplay.radius;
+      gameplay.ballY = platformY - gameplay.radius;
       gameplay.ballVY = -Math.max(330, Math.abs(gameplay.ballVY) * 0.88);
       gameplay.score += 10;
       updateHud();
-      emitGlow(gameplay.ballX, platform.y, "#ffe66d");
+      emitGlow(gameplay.ballX, platformY, "#ffe66d");
       playTone(470);
     }
   }
@@ -479,17 +544,18 @@ function updateGameplay(delta, time) {
 function drawPlatforms(time) {
   for (const platform of gameplay.platforms) {
     const x = movingPlatformX(platform, time);
+    const y = movingPlatformY(platform, time);
     context.save();
     context.shadowColor = "#ff4fd8";
     context.shadowBlur = 18;
-    const gradient = context.createLinearGradient(x, platform.y, x + platform.width, platform.y);
+    const gradient = context.createLinearGradient(x, y, x + platform.width, y);
     gradient.addColorStop(0, "#713cff");
     gradient.addColorStop(0.5, "#ff4fd8");
     gradient.addColorStop(1, "#35f2ff");
     context.fillStyle = gradient;
-    context.fillRect(x, platform.y, platform.width, platform.height);
+    context.fillRect(x, y, platform.width, platform.height);
     context.fillStyle = "rgba(255,255,255,0.72)";
-    context.fillRect(x + 8, platform.y + 2, platform.width - 16, 2);
+    context.fillRect(x + 8, y + 2, platform.width - 16, 2);
     context.restore();
   }
 }
