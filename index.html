@@ -14,6 +14,10 @@
         <span class="brand-mark" aria-hidden="true"></span>
         <h1>BALL <strong>BOUNCE</strong></h1>
       </div>
+      <button id="soundToggle" class="sound-toggle" type="button" aria-label="Turn sound off" aria-pressed="true">
+        <span class="sound-icon" aria-hidden="true">♪</span>
+        <span id="soundLabel">SOUND ON</span>
+      </button>
       <div class="level-readout" aria-label="Current level">
         <span>LEVEL</span>
         <strong id="levelValue">01</strong>
@@ -21,10 +25,58 @@
       </div>
     </header>
 
-    <section class="game-frame" aria-label="Ball Bounce game">
+    <section class="game-frame" id="gameFrame" aria-label="Ball Bounce game">
       <canvas id="gameCanvas" width="960" height="540">
         Your browser does not support HTML5 canvas.
       </canvas>
+
+      <div id="openingScreen" class="opening-screen">
+        <div class="opening-stars" aria-hidden="true"></div>
+        <div class="opening-content">
+          <p class="eyebrow">NEON ARCADE // LEVEL 01</p>
+          <h2 class="animated-title" aria-label="Ball Bounce">
+            <span>BALL</span>
+            <strong>BOUNCE</strong>
+          </h2>
+          <p class="tagline">Keep the ball alive. Own the neon.</p>
+          <div class="menu-actions">
+            <button id="startButton" class="start-button" type="button">
+              <span>START GAME</span>
+              <b aria-hidden="true">›</b>
+            </button>
+            <button id="guideButton" class="guide-button" type="button">HOW TO PLAY <span aria-hidden="true">?</span></button>
+          </div>
+        </div>
+      </div>
+
+      <div id="guideModal" class="guide-modal" role="dialog" aria-modal="true" aria-labelledby="guideTitle" hidden>
+        <div class="guide-card">
+          <button id="closeGuide" class="close-guide" type="button" aria-label="Close how to play">×</button>
+          <p class="eyebrow">PLAYER MANUAL</p>
+          <h2 id="guideTitle">HOW TO PLAY</h2>
+          <div class="guide-grid">
+            <article>
+              <span class="guide-number">01</span>
+              <h3>OBJECTIVE</h3>
+              <p>Bounce the neon ball, avoid hazards, and survive for as long as possible.</p>
+            </article>
+            <article>
+              <span class="guide-number">02</span>
+              <h3>CONTROLS</h3>
+              <p>Use <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd>. On touch, drag or use the paddle area.</p>
+            </article>
+            <article>
+              <span class="guide-number hazard">03</span>
+              <h3>HAZARD</h3>
+              <p>Do not let the ball fall below the paddle or hit the red pulse zones.</p>
+            </article>
+          </div>
+          <button id="guideStartButton" class="start-button guide-start" type="button">
+            <span>START GAME</span><b aria-hidden="true">›</b>
+          </button>
+        </div>
+      </div>
+
       <div class="scanlines" aria-hidden="true"></div>
     </section>
 
