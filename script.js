@@ -158,28 +158,74 @@ const LEVELS = Object.freeze([
     directionShift: 2600,
     speedRamp: 8
   },
-  ...Array.from({ length: 9 }, (_, index) => {
-    const level = index + 7;
+  {
+    name: "Spike Meridian",
+    objective: "Cross the spike gates and activate the timing core",
+    paddleWidth: 84,
+    gravity: 520,
+    ballSpeed: 246,
+    platforms: [
+      { x: 105, y: 410, width: 118, height: 10, moving: false, dangerous: true },
+      { x: 335, y: 350, width: 108, height: 10, moving: true, range: 72, rangeY: 22, speed: 0.0026 },
+      { x: 555, y: 285, width: 100, height: 10, moving: true, range: 82, rangeY: 28, speed: 0.0031 },
+      { x: 760, y: 215, width: 118, height: 10, moving: true, range: 35, rangeY: 12, speed: 0.0024 }
+    ],
+    obstacles: [{ x: 430, y: 220, width: 38, height: 38, shape: "spike", moving: true, range: 130, speed: 0.0028 }],
+    targets: [{ x: 820, y: 175, radius: 20, active: true }],
+    hazards: [
+      { x: 210, y: 330, width: 180, height: 12, direction: 1, timed: true, interval: 1450, phase: 200, spikes: true },
+      { x: 575, y: 390, width: 190, height: 12, direction: -1, timed: true, interval: 1250, phase: 600, spikes: true }
+    ],
+    speedRamp: 9
+  },
+  {
+    name: "Split Nova",
+    objective: "Use all three paths to activate both nova targets",
+    paddleWidth: 80,
+    gravity: 535,
+    ballSpeed: 252,
+    platforms: [
+      { x: 95, y: 410, width: 150, height: 10, moving: true, range: 38, rangeY: 24, speed: 0.0026, phase: 0.2 },
+      { x: 405, y: 350, width: 150, height: 10, moving: true, range: 58, rangeY: 30, speed: 0.003, phase: 1.8 },
+      { x: 715, y: 410, width: 150, height: 10, moving: true, range: 38, rangeY: 24, speed: 0.0025, phase: 3.2 }
+    ],
+    obstacles: [
+      { x: 270, y: 260, width: 36, height: 36, shape: "diamond", moving: true, range: 70, speed: 0.0022 },
+      { x: 650, y: 260, width: 36, height: 36, shape: "diamond", moving: true, range: 70, speed: 0.0025 }
+    ],
+    targets: [
+      { x: 180, y: 180, radius: 20, active: true },
+      { x: 780, y: 180, radius: 20, active: true }
+    ],
+    hazards: [
+      { x: 340, y: 240, width: 280, height: 10, direction: 1, timed: true, interval: 1200, phase: 350, spikes: true }
+    ],
+    multipleBalls: 2,
+    speedRamp: 10
+  },
+  ...Array.from({ length: 7 }, (_, index) => {
+    const level = index + 9;
     return {
       name: `Neon Stage ${String(level).padStart(2, "0")}`,
-      objective: level % 2 === 0 ? "Activate both targets under escalating pressure" : "Activate the neon core",
+      objective: level >= 13 ? "Activate both cores under final protocol pressure" : "Activate the remaining neon target",
       paddleWidth: Math.max(72, 130 - level * 3),
-      gravity: 390 + level * 10,
-      ballSpeed: 175 + level * 8,
+      gravity: 390 + level * 11,
+      ballSpeed: 175 + level * 9,
       platforms: [
         { x: 80 + (level % 3) * 40, y: 360 - (level % 4) * 22, width: 170 - level * 3, height: 12, moving: true, range: 35 + level, rangeY: 14 + level / 2, speed: 0.0012 + level * 0.00008 },
         { x: 390 + (level % 2) * 50, y: 300 + (level % 5) * 18, width: 160 - level * 3, height: 12, moving: true, range: 30 + level, rangeY: 12, speed: 0.0014 + level * 0.00007 },
         { x: 710 - (level % 4) * 35, y: 420 - (level % 3) * 35, width: 150 - level * 3, height: 12, moving: true, range: 40, rangeY: 18, speed: 0.0013 }
       ],
-      obstacles: [{ x: 430, y: 230, width: 32, height: 32, moving: level >= 10, range: 55, speed: 0.0015, shape: "diamond" }],
-      targets: level % 2 === 0 ? [
+      obstacles: [{ x: 430, y: 230, width: 32, height: 32, moving: true, range: 55 + level, speed: 0.0015 + level * 0.00004, shape: level % 2 ? "spike" : "diamond" }],
+      targets: level >= 13 ? [
         { x: 160, y: 300, radius: 18, active: true },
         { x: 800, y: 300, radius: 18, active: true }
       ] : [{ x: 480, y: 170, radius: 20, active: true }],
-      hazards: [{ x: 120, y: 450, width: 720, height: 8, direction: 1, timed: true, interval: 1900 - level * 35, phase: level * 90 }],
-      speedRamp: level >= 11 ? 6 : 3,
+      hazards: [{ x: 120, y: 450, width: 720, height: 8, direction: 1, timed: true, interval: 1900 - level * 35, phase: level * 90, spikes: level >= 12 }],
+      multipleBalls: level === 15 ? 2 : 0,
+      speedRamp: 3 + (level - 8),
       gravityShift: level >= 13 ? 3000 : 0,
-      directionShift: level >= 14 ? 2200 : 0
+      directionShift: level === 15 ? 2200 : 0
     };
   })
 ]);
@@ -229,6 +275,7 @@ const gameplay = {
   obstacles: [],
   targets: [],
   hazards: [],
+  extraBalls: [],
   currentLevel: 0,
   unlockedLevel: 0,
   levelComplete: false
@@ -470,6 +517,19 @@ function resetBall() {
   gameplay.ballY = 210;
   gameplay.ballVX = gameplay.levelData ? gameplay.levelData.ballSpeed * (Math.random() > 0.5 ? 1 : -1) : 175;
   gameplay.ballVY = -210;
+  gameplay.extraBalls = [];
+
+  const extraCount = gameplay.levelData?.multipleBalls || 0;
+  for (let index = 0; index < extraCount; index += 1) {
+    gameplay.extraBalls.push({
+      x: 420 + index * 120,
+      y: 240 + index * 35,
+      vx: (index % 2 === 0 ? -1 : 1) * (gameplay.levelData.ballSpeed * 0.82),
+      vy: -170 - index * 20,
+      radius: 15,
+      color: index % 2 === 0 ? "#35f2ff" : "#ff4fd8"
+    });
+  }
 }
 
 function loseLife() {
@@ -551,6 +611,10 @@ function updateGameplay(delta, time) {
         gameplay.ballY + gameplay.radius >= platformY &&
         gameplay.ballY - gameplay.radius <= platformY + platform.height &&
         gameplay.ballX + gameplay.radius >= platformX && gameplay.ballX - gameplay.radius <= platformX + platform.width) {
+      if (platform.dangerous) {
+        loseLife();
+        continue;
+      }
       gameplay.ballY = platformY - gameplay.radius;
       gameplay.ballVY = -Math.max(330, Math.abs(gameplay.ballVY) * 0.88);
       gameplay.score += 10;
@@ -607,6 +671,58 @@ function updateGameplay(delta, time) {
     particle.life -= 1.8 * delta;
   }
   gameplay.particles = gameplay.particles.filter((particle) => particle.life > 0);
+
+  for (const ball of gameplay.extraBalls) {
+    ball.vy += level.gravity * 0.78 * delta;
+    ball.x += ball.vx * getDirectionShift(level, time) * delta;
+    ball.y += ball.vy * delta;
+
+    if (ball.x - ball.radius < 0 || ball.x + ball.radius > GAME_CONFIG.targetWidth) {
+      ball.vx *= -1;
+      ball.x = Math.max(ball.radius, Math.min(GAME_CONFIG.targetWidth - ball.radius, ball.x));
+    }
+    if (ball.y - ball.radius < 0) {
+      ball.y = ball.radius;
+      ball.vy = Math.abs(ball.vy);
+    }
+
+    if (ball.vy > 0 && ball.y + ball.radius >= paddleY && ball.y - ball.radius <= paddleY + 14 &&
+        ball.x >= gameplay.paddleX && ball.x <= gameplay.paddleX + gameplay.paddleWidth) {
+      ball.y = paddleY - ball.radius;
+      ball.vy = -Math.max(320, Math.abs(ball.vy) * 0.9);
+      gameplay.score += 15;
+      updateHud();
+      emitGlow(ball.x, paddleY, ball.color);
+    }
+
+    for (const platform of gameplay.platforms) {
+      if (!platformIsVisible(platform, time)) continue;
+      const platformX = movingPlatformX(platform, time);
+      const platformY = movingPlatformY(platform, time);
+      if (ball.vy > 0 && ball.y + ball.radius >= platformY && ball.y - ball.radius <= platformY + platform.height &&
+          ball.x + ball.radius >= platformX && ball.x - ball.radius <= platformX + platform.width) {
+        ball.y = platformY - ball.radius;
+        ball.vy = -Math.max(310, Math.abs(ball.vy) * 0.88);
+        gameplay.score += 8;
+        updateHud();
+      }
+    }
+
+    for (const target of gameplay.targets) {
+      if (!target.active) continue;
+      const dx = ball.x - target.x;
+      const dy = ball.y - target.y;
+      if (dx * dx + dy * dy <= (ball.radius + target.radius) ** 2) hitTarget(target);
+    }
+
+    if (ball.y - ball.radius > GAME_CONFIG.targetHeight) {
+      ball.x = 480 + (ball.color === "#35f2ff" ? -120 : 120);
+      ball.y = 210;
+      ball.vy = -170;
+      gameplay.score = Math.max(0, gameplay.score - 25);
+      updateHud();
+    }
+  }
 }
 
 function drawPlatforms(time) {
@@ -655,6 +771,17 @@ function drawLevelObjects(time) {
     context.fillStyle = "rgba(255,255,255,0.7)";
     for (let x = hazard.x; x < hazard.x + hazard.width; x += 16) {
       context.fillRect(x, y + 3, 7, 2);
+    }
+    if (hazard.spikes) {
+      context.fillStyle = "#ff355e";
+      for (let x = hazard.x; x < hazard.x + hazard.width; x += 22) {
+        context.beginPath();
+        context.moveTo(x, y);
+        context.lineTo(x + 11, y - 14);
+        context.lineTo(x + 22, y);
+        context.closePath();
+        context.fill();
+      }
     }
     context.restore();
   }
@@ -717,6 +844,17 @@ function drawGameplay(time) {
     context.fill();
   }
   context.restore();
+
+  for (const ball of gameplay.extraBalls) {
+    context.save();
+    context.shadowColor = ball.color;
+    context.shadowBlur = 24;
+    context.fillStyle = ball.color;
+    context.beginPath();
+    context.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+    context.fill();
+    context.restore();
+  }
 }
 
 function animate(time) {
@@ -751,6 +889,7 @@ function loadLevel(levelIndex = 0) {
   gameplay.obstacles = level.obstacles.map((obstacle) => ({ ...obstacle }));
   gameplay.targets = level.targets.map((target) => ({ ...target }));
   gameplay.hazards = level.hazards.map((hazard) => ({ ...hazard }));
+  gameplay.extraBalls = [];
   gameplay.levelComplete = false;
   objectiveValue.textContent = level.objective.toUpperCase();
   levelValue.textContent = String(levelIndex + 1).padStart(2, "0");
