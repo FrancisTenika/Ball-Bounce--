@@ -203,8 +203,55 @@ const LEVELS = Object.freeze([
     multipleBalls: 2,
     speedRamp: 10
   },
-  ...Array.from({ length: 7 }, (_, index) => {
-    const level = index + 9;
+  {
+    name: "Vanishing Maze",
+    objective: "Ride the surprise gaps and activate the escape core",
+    paddleWidth: 78,
+    gravity: 550,
+    ballSpeed: 260,
+    platforms: [
+      { x: 90, y: 405, width: 135, height: 11, moving: false, disappearing: true, cycle: 2100, phase: 100, surpriseGap: true },
+      { x: 300, y: 350, width: 125, height: 11, moving: true, range: 52, rangeY: 22, speed: 0.003, disappearing: true, cycle: 1700, phase: 750 },
+      { x: 525, y: 290, width: 118, height: 11, moving: true, range: 68, rangeY: 30, speed: 0.0034, disappearing: true, cycle: 1900, phase: 420, surpriseGap: true },
+      { x: 735, y: 225, width: 145, height: 11, moving: true, range: 40, rangeY: 18, speed: 0.0028, disappearing: true, cycle: 1500, phase: 900 }
+    ],
+    obstacles: [{ x: 430, y: 205, width: 42, height: 42, moving: true, range: 125, speed: 0.0031, shape: "spike" }],
+    targets: [{ x: 805, y: 185, radius: 19, active: true }],
+    hazards: [
+      { x: 195, y: 285, width: 150, height: 8, direction: 1, timed: true, interval: 1150, phase: 300 },
+      { x: 615, y: 355, width: 150, height: 8, direction: -1, timed: true, interval: 1050, phase: 700 }
+    ],
+    speedRamp: 11,
+    preciseJump: true
+  },
+  {
+    name: "Laser Crucible",
+    objective: "Weave through moving lasers and activate both precision cores",
+    paddleWidth: 74,
+    gravity: 565,
+    ballSpeed: 268,
+    platforms: [
+      { x: 105, y: 410, width: 115, height: 10, moving: true, range: 32, rangeY: 18, speed: 0.0033 },
+      { x: 410, y: 335, width: 140, height: 10, moving: true, range: 70, rangeY: 28, speed: 0.0036 },
+      { x: 720, y: 410, width: 115, height: 10, moving: true, range: 32, rangeY: 18, speed: 0.0032 }
+    ],
+    obstacles: [
+      { x: 270, y: 210, width: 38, height: 38, moving: true, range: 80, speed: 0.0034, shape: "diamond" },
+      { x: 650, y: 210, width: 38, height: 38, moving: true, range: 80, speed: 0.0037, shape: "diamond" }
+    ],
+    targets: [
+      { x: 180, y: 175, radius: 18, active: true },
+      { x: 780, y: 175, radius: 18, active: true }
+    ],
+    hazards: [
+      { x: 270, y: 155, width: 10, height: 310, direction: 1, timed: true, interval: 1050, phase: 200, laser: true },
+      { x: 680, y: 155, width: 10, height: 310, direction: -1, timed: true, interval: 950, phase: 600, laser: true }
+    ],
+    speedRamp: 12,
+    directionShift: 2800
+  },
+  ...Array.from({ length: 5 }, (_, index) => {
+    const level = index + 11;
     return {
       name: `Neon Stage ${String(level).padStart(2, "0")}`,
       objective: level >= 13 ? "Activate both cores under final protocol pressure" : "Activate the remaining neon target",
@@ -643,16 +690,38 @@ function updateGameplay(delta, time) {
   }
 
   for (const hazard of gameplay.hazards) {
-    const hazardY = getHazardY(hazard, time);
-    if (gameplay.ballX + gameplay.radius >= hazard.x && gameplay.ballX - gameplay.radius <= hazard.x + hazard.width &&
-        gameplay.ballY + gameplay.radius >= hazardY && gameplay.ballY - gameplay.radius <= hazardY + hazard.height) {
-      gameplay.ballVY *= -0.9;
-      gameplay.ballVX += hazard.direction * 25;
-      gameplay.score = Math.max(0, gameplay.score - 20);
-      updateHud();
-      emitGlow(gameplay.ballX, hazardY, "#ff355e");
-      playTone(170);
+    if (!isHazardActive(hazard, time)) continue;
+    const y = getHazardY(hazard, time);
+    context.save();
+    context.fillStyle = "#ff355e";
+    context.shadowColor = "#ff355e";
+    context.shadowBlur = hazard.laser ? 26 : 18;
+
+    if (hazard.laser) {
+      const pulse = 0.65 + (Math.sin(time * 0.012 + hazard.phase) + 1) * 0.18;
+      context.globalAlpha = pulse;
+      context.fillRect(hazard.x, y, hazard.width, hazard.height);
+      context.fillStyle = "#fff4f6";
+      context.fillRect(hazard.x + 3, y, 4, hazard.height);
+    } else {
+      context.fillRect(hazard.x, y, hazard.width, hazard.height);
+      context.fillStyle = "rgba(255,255,255,0.7)";
+      for (let x = hazard.x; x < hazard.x + hazard.width; x += 16) {
+        context.fillRect(x, y + 3, 7, 2);
+      }
+      if (hazard.spikes) {
+        context.fillStyle = "#ff355e";
+        for (let x = hazard.x; x < hazard.x + hazard.width; x += 22) {
+          context.beginPath();
+          context.moveTo(x, y);
+          context.lineTo(x + 11, y - 14);
+          context.lineTo(x + 22, y);
+          context.closePath();
+          context.fill();
+        }
+      }
     }
+    context.restore();
   }
 
   for (const target of gameplay.targets) {
@@ -766,21 +835,30 @@ function drawLevelObjects(time) {
     context.save();
     context.fillStyle = "#ff355e";
     context.shadowColor = "#ff355e";
-    context.shadowBlur = 18;
-    context.fillRect(hazard.x, y, hazard.width, hazard.height);
-    context.fillStyle = "rgba(255,255,255,0.7)";
-    for (let x = hazard.x; x < hazard.x + hazard.width; x += 16) {
-      context.fillRect(x, y + 3, 7, 2);
-    }
-    if (hazard.spikes) {
-      context.fillStyle = "#ff355e";
-      for (let x = hazard.x; x < hazard.x + hazard.width; x += 22) {
-        context.beginPath();
-        context.moveTo(x, y);
-        context.lineTo(x + 11, y - 14);
-        context.lineTo(x + 22, y);
-        context.closePath();
-        context.fill();
+    context.shadowBlur = hazard.laser ? 26 : 18;
+
+    if (hazard.laser) {
+      const pulse = 0.65 + (Math.sin(time * 0.012 + hazard.phase) + 1) * 0.18;
+      context.globalAlpha = pulse;
+      context.fillRect(hazard.x, y, hazard.width, hazard.height);
+      context.fillStyle = "#fff4f6";
+      context.fillRect(hazard.x + 3, y, 4, hazard.height);
+    } else {
+      context.fillRect(hazard.x, y, hazard.width, hazard.height);
+      context.fillStyle = "rgba(255,255,255,0.7)";
+      for (let x = hazard.x; x < hazard.x + hazard.width; x += 16) {
+        context.fillRect(x, y + 3, 7, 2);
+      }
+      if (hazard.spikes) {
+        context.fillStyle = "#ff355e";
+        for (let x = hazard.x; x < hazard.x + hazard.width; x += 22) {
+          context.beginPath();
+          context.moveTo(x, y);
+          context.lineTo(x + 11, y - 14);
+          context.lineTo(x + 22, y);
+          context.closePath();
+          context.fill();
+        }
       }
     }
     context.restore();
@@ -1000,3 +1078,16 @@ canvas.addEventListener("pointermove", (event) => {
 });
 window.addEventListener("resize", resizeCanvas);
 window.addEventListener("DOMContentLoaded", initializeGame);
+
+function isHazardActive(hazard, time) {
+  if (!hazard.timed) return true;
+  const interval = hazard.interval || 2000;
+  const elapsed = (time + (hazard.phase || 0)) % (interval * 2);
+  return elapsed < interval;
+}
+
+function getSurpriseGapOffset(platform, time) {
+  if (!platform.surpriseGap) return 0;
+  const pulse = Math.sin(time * 0.0035 + (platform.phase || 0));
+  return pulse * 24;
+}
