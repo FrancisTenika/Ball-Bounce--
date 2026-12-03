@@ -291,6 +291,19 @@ kbd { border: 1px solid #75688e; border-radius: 4px; padding: 1px 5px; color: va
 .game-over-score strong { color: var(--yellow); }
 .game-over-card .start-button { margin: auto; }
 
+.victory-card {
+  border-color: rgba(255,230,109,0.68);
+  box-shadow:
+    0 0 60px rgba(255,79,216,0.22),
+    0 0 30px rgba(53,242,255,0.18);
+}
+.victory-card h2 {
+  color: var(--yellow);
+  text-shadow:
+    3px 3px 0 #713cff,
+    0 0 24px rgba(255,230,109,0.72);
+}
+
 @keyframes titleFloat { 0%, 100% { transform: translateY(0) skewX(-2deg); } 50% { transform: translateY(-7px) skewX(2deg); } }
 @keyframes starPulse { to { opacity: 1; filter: drop-shadow(0 0 8px currentColor); } }
 

@@ -300,32 +300,107 @@ const LEVELS = Object.freeze([
     directionShift: 2400,
     speedRamp: 14
   },
-  ...Array.from({ length: 3 }, (_, index) => {
-    const level = index + 13;
-    return {
-      name: `Neon Stage ${String(level).padStart(2, "0")}`,
-      objective: level >= 13 ? "Activate both cores under final protocol pressure" : "Activate the remaining neon target",
-      paddleWidth: Math.max(72, 130 - level * 3),
-      gravity: 390 + level * 11,
-      ballSpeed: 175 + level * 9,
-      platforms: [
-        { x: 80 + (level % 3) * 40, y: 360 - (level % 4) * 22, width: 170 - level * 3, height: 12, moving: true, range: 35 + level, rangeY: 14 + level / 2, speed: 0.0012 + level * 0.00008 },
-        { x: 390 + (level % 2) * 50, y: 300 + (level % 5) * 18, width: 160 - level * 3, height: 12, moving: true, range: 30 + level, rangeY: 12, speed: 0.0014 + level * 0.00007 },
-        { x: 710 - (level % 4) * 35, y: 420 - (level % 3) * 35, width: 150 - level * 3, height: 12, moving: true, range: 40, rangeY: 18, speed: 0.0013 }
-      ],
-      obstacles: [{ x: 430, y: 230, width: 32, height: 32, moving: true, range: 55 + level, speed: 0.0015 + level * 0.00004, shape: level % 2 ? "spike" : "diamond" }],
-      targets: level >= 13 ? [
-        { x: 160, y: 300, radius: 18, active: true },
-        { x: 800, y: 300, radius: 18, active: true }
-      ] : [{ x: 480, y: 170, radius: 20, active: true }],
-      hazards: [{ x: 120, y: 450, width: 720, height: 8, direction: 1, timed: true, interval: 1900 - level * 35, phase: level * 90, spikes: level >= 12 }],
-      multipleBalls: level === 15 ? 2 : 0,
-      speedRamp: 3 + (level - 8),
-      gravityShift: level >= 13 ? 3000 : 0,
-      directionShift: level === 15 ? 2200 : 0
-    };
-  })
+  {
+    name: "Chaos Reactor",
+    objective: "Survive the unstable arena and activate three chaos cores",
+    paddleWidth: 64,
+    gravity: 610,
+    ballSpeed: 292,
+    platforms: [
+      { x: 80, y: 405, width: 105, height: 10, moving: true, range: 90, rangeY: 45, speed: 0.0047, disappearing: true, cycle: 1450, phase: 100 },
+      { x: 285, y: 330, width: 95, height: 10, moving: true, range: 120, rangeY: 55, speed: 0.0052, disappearing: true, cycle: 1250, phase: 600 },
+      { x: 480, y: 250, width: 95, height: 10, moving: true, range: 130, rangeY: 60, speed: 0.0055, disappearing: true, cycle: 1350, phase: 900 },
+      { x: 720, y: 405, width: 105, height: 10, moving: true, range: 90, rangeY: 45, speed: 0.0049, disappearing: true, cycle: 1150, phase: 300 }
+    ],
+    obstacles: [
+      { x: 220, y: 220, width: 38, height: 38, moving: true, range: 140, speed: 0.0048, shape: "spike" },
+      { x: 620, y: 220, width: 38, height: 38, moving: true, range: 140, speed: 0.0051, shape: "spike" }
+    ],
+    targets: [
+      { x: 170, y: 145, radius: 17, active: true },
+      { x: 480, y: 145, radius: 17, active: true },
+      { x: 790, y: 145, radius: 17, active: true }
+    ],
+    hazards: [
+      { x: 170, y: 290, width: 620, height: 8, direction: 1, timed: true, interval: 760, phase: 200, laser: true }
+    ],
+    rotatingField: true,
+    gravityShift: 1800,
+    directionShift: 2000,
+    speedRamp: 16
+  },
+  {
+    name: "Velocity Zenith",
+    objective: "Clear four targets at maximum velocity",
+    paddleWidth: 60,
+    gravity: 625,
+    ballSpeed: 310,
+    platforms: [
+      { x: 70, y: 420, width: 88, height: 9, moving: true, range: 35, rangeY: 20, speed: 0.0058 },
+      { x: 260, y: 345, width: 82, height: 9, moving: true, range: 55, rangeY: 28, speed: 0.0061 },
+      { x: 440, y: 270, width: 80, height: 9, moving: true, range: 65, rangeY: 32, speed: 0.0064 },
+      { x: 620, y: 345, width: 82, height: 9, moving: true, range: 55, rangeY: 28, speed: 0.0061 },
+      { x: 800, y: 420, width: 88, height: 9, moving: true, range: 35, rangeY: 20, speed: 0.0058 }
+    ],
+    obstacles: [
+      { x: 350, y: 190, width: 34, height: 34, moving: true, range: 110, speed: 0.006, shape: "spike" },
+      { x: 575, y: 190, width: 34, height: 34, moving: true, range: 110, speed: 0.0063, shape: "diamond" }
+    ],
+    targets: [
+      { x: 130, y: 155, radius: 16, active: true },
+      { x: 350, y: 120, radius: 16, active: true },
+      { x: 610, y: 120, radius: 16, active: true },
+      { x: 830, y: 155, radius: 16, active: true }
+    ],
+    hazards: [
+      { x: 220, y: 230, width: 520, height: 8, direction: 1, timed: true, interval: 650, phase: 150, laser: true }
+    ],
+    magneticFields: [{ x: 480, y: 235, radius: 170, force: 250, mode: "repel" }],
+    speedRamp: 18,
+    directionShift: 1600
+  },
+  {
+    name: "The Neon Omega",
+    objective: "Master every system and complete the ultimate five-core challenge",
+    paddleWidth: 58,
+    gravity: 640,
+    ballSpeed: 318,
+    platforms: [
+      { x: 70, y: 410, width: 96, height: 9, moving: true, range: 70, rangeY: 38, speed: 0.0065, disappearing: true, cycle: 1250, phase: 100 },
+      { x: 260, y: 335, width: 92, height: 9, moving: true, range: 95, rangeY: 46, speed: 0.0068, disappearing: true, cycle: 1150, phase: 500 },
+      { x: 445, y: 260, width: 90, height: 9, moving: true, range: 110, rangeY: 50, speed: 0.0071, disappearing: true, cycle: 1050, phase: 900 },
+      { x: 620, y: 335, width: 92, height: 9, moving: true, range: 95, rangeY: 46, speed: 0.0068, disappearing: true, cycle: 1150, phase: 700 },
+      { x: 790, y: 410, width: 96, height: 9, moving: true, range: 70, rangeY: 38, speed: 0.0065, disappearing: true, cycle: 1250, phase: 300 }
+    ],
+    obstacles: [
+      { x: 220, y: 205, width: 34, height: 34, moving: true, range: 120, speed: 0.0066, shape: "spike" },
+      { x: 440, y: 180, width: 34, height: 34, moving: true, range: 120, speed: 0.0069, shape: "diamond" },
+      { x: 660, y: 205, width: 34, height: 34, moving: true, range: 120, speed: 0.0066, shape: "spike" }
+    ],
+    targets: [
+      { x: 120, y: 125, radius: 15, active: true },
+      { x: 300, y: 105, radius: 15, active: true },
+      { x: 480, y: 100, radius: 15, active: true },
+      { x: 660, y: 105, radius: 15, active: true },
+      { x: 840, y: 125, radius: 15, active: true }
+    ],
+    hazards: [
+      { x: 150, y: 250, width: 660, height: 8, direction: 1, timed: true, interval: 580, phase: 100, laser: true },
+      { x: 270, y: 155, width: 420, height: 8, direction: -1, timed: true, interval: 640, phase: 500, spikes: true }
+    ],
+    magneticFields: [
+      { x: 300, y: 230, radius: 130, force: 360, mode: "attract" },
+      { x: 660, y: 230, radius: 130, force: 380, mode: "repel" }
+    ],
+    rotatingField: true,
+    gravityShift: 1500,
+    directionShift: 1800,
+    multipleBalls: 2,
+    speedRamp: 20,
+    finalLevel: true
+  }
 ]);
+
 
 const canvas = document.getElementById("gameCanvas");
 const context = canvas.getContext("2d");
@@ -351,6 +426,9 @@ const objectiveValue = document.getElementById("objectiveValue");
 const levelCompleteModal = document.getElementById("levelCompleteModal");
 const completeLevelValue = document.getElementById("completeLevelValue");
 const nextLevelButton = document.getElementById("nextLevelButton");
+const victoryModal = document.getElementById("victoryModal");
+const victoryScore = document.getElementById("victoryScore");
+const victoryRestartButton = document.getElementById("victoryRestartButton");
 
 const openingParticles = [];
 const gameplay = {
@@ -539,6 +617,18 @@ function completeLevel() {
   gameplay.started = false;
   gameplay.score += 500;
   updateHud();
+
+  if (gameplay.currentLevel === LEVELS.length - 1) {
+    gameplay.unlockedLevel = 14;
+    try { localStorage.setItem("ballBounceUnlocked", "14"); } catch (_error) {}
+    victoryScore.textContent = String(gameplay.score).padStart(4, "0");
+    victoryModal.hidden = false;
+    levelCompleteModal.hidden = true;
+    restartButton.hidden = true;
+    statusText.textContent = "VICTORY // NEON MASTER";
+    playTone(880, 0.35);
+    return;
+  }
 
   if (gameplay.currentLevel < 14) {
     gameplay.unlockedLevel = Math.max(gameplay.unlockedLevel, gameplay.currentLevel + 1);
@@ -1123,6 +1213,10 @@ startButton.addEventListener("click", startGame);
 guideStartButton.addEventListener("click", startGame);
 restartButton.addEventListener("click", restartGame);
 restartGameButton.addEventListener("click", restartGame);
+victoryRestartButton.addEventListener("click", () => {
+  victoryModal.hidden = true;
+  restartGame();
+});
 nextLevelButton.addEventListener("click", () => {
   if (gameplay.currentLevel >= LEVELS.length - 1) {
     levelCompleteModal.hidden = true;
