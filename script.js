@@ -250,8 +250,58 @@ const LEVELS = Object.freeze([
     speedRamp: 12,
     directionShift: 2800
   },
-  ...Array.from({ length: 5 }, (_, index) => {
-    const level = index + 11;
+  {
+    name: "Magnetic Horizon",
+    objective: "Balance attraction and repel fields; activate both magnetic cores",
+    paddleWidth: 70,
+    gravity: 575,
+    ballSpeed: 276,
+    platforms: [
+      { x: 100, y: 410, width: 112, height: 10, moving: true, range: 45, rangeY: 20, speed: 0.0034 },
+      { x: 380, y: 335, width: 200, height: 10, moving: true, range: 65, rangeY: 35, speed: 0.0038 },
+      { x: 720, y: 410, width: 112, height: 10, moving: true, range: 45, rangeY: 20, speed: 0.0033 }
+    ],
+    obstacles: [{ x: 455, y: 205, width: 50, height: 50, moving: true, range: 120, speed: 0.0035, shape: "diamond" }],
+    targets: [
+      { x: 170, y: 180, radius: 18, active: true },
+      { x: 790, y: 180, radius: 18, active: true }
+    ],
+    hazards: [{ x: 120, y: 300, width: 720, height: 8, direction: 1, timed: true, interval: 900, phase: 250, laser: true }],
+    magneticFields: [
+      { x: 300, y: 255, radius: 150, force: 290, mode: "attract" },
+      { x: 660, y: 255, radius: 150, force: 330, mode: "repel" }
+    ],
+    speedRamp: 13
+  },
+  {
+    name: "Gyro Gravity",
+    objective: "Master the rotating field and activate both gyro targets",
+    paddleWidth: 68,
+    gravity: 590,
+    ballSpeed: 284,
+    platforms: [
+      { x: 120, y: 420, width: 105, height: 10, moving: true, range: 55, rangeY: 32, speed: 0.0041, phase: 0.3 },
+      { x: 405, y: 340, width: 150, height: 10, moving: true, range: 90, rangeY: 48, speed: 0.0044, phase: 1.9 },
+      { x: 710, y: 420, width: 105, height: 10, moving: true, range: 55, rangeY: 32, speed: 0.0039, phase: 3.4 }
+    ],
+    obstacles: [
+      { x: 300, y: 210, width: 42, height: 42, moving: true, range: 95, speed: 0.0042, shape: "spike" },
+      { x: 620, y: 210, width: 42, height: 42, moving: true, range: 95, speed: 0.0045, shape: "spike" }
+    ],
+    targets: [
+      { x: 200, y: 160, radius: 18, active: true },
+      { x: 760, y: 160, radius: 18, active: true }
+    ],
+    hazards: [
+      { x: 180, y: 290, width: 600, height: 9, direction: 1, timed: true, interval: 820, phase: 400, laser: true }
+    ],
+    rotatingField: true,
+    gravityShift: 2200,
+    directionShift: 2400,
+    speedRamp: 14
+  },
+  ...Array.from({ length: 3 }, (_, index) => {
+    const level = index + 13;
     return {
       name: `Neon Stage ${String(level).padStart(2, "0")}`,
       objective: level >= 13 ? "Activate both cores under final protocol pressure" : "Activate the remaining neon target",
@@ -612,6 +662,9 @@ function updateGameplay(delta, time) {
   gameplay.ballX += gameplay.ballVX * getDirectionShift(level, time) * delta;
   gameplay.ballY += gameplay.ballVY * delta;
 
+  applyMagneticFields(delta, time);
+  applyRotatingField(delta, time);
+
   if (level.speedRamp) {
     const horizontalDirection = Math.sign(gameplay.ballVX) || 1;
     gameplay.ballVX = Math.max(-520, Math.min(520, gameplay.ballVX + horizontalDirection * level.speedRamp * delta));
@@ -792,6 +845,9 @@ function updateGameplay(delta, time) {
       updateHud();
     }
   }
+
+  applyMagneticFields(delta, time);
+  applyRotatingField(delta, time);
 }
 
 function drawPlatforms(time) {
@@ -815,6 +871,41 @@ function drawPlatforms(time) {
 }
 
 function drawLevelObjects(time) {
+  for (const field of gameplay.levelData.magneticFields || []) {
+    context.save();
+    context.translate(field.x, field.y);
+    context.rotate(time * 0.001 * (field.mode === "attract" ? 1 : -1));
+    context.strokeStyle = field.mode === "attract" ? "#35f2ff" : "#ff4fd8";
+    context.shadowColor = context.strokeStyle;
+    context.shadowBlur = 22;
+    context.lineWidth = 3;
+    context.setLineDash([12, 10]);
+    context.beginPath();
+    context.arc(0, 0, field.radius * 0.55, 0, Math.PI * 2);
+    context.stroke();
+    context.beginPath();
+    context.arc(0, 0, field.radius * 0.82, 0, Math.PI * 2);
+    context.stroke();
+    context.setLineDash([]);
+    context.restore();
+  }
+
+  if (gameplay.levelData.rotatingField) {
+    context.save();
+    context.translate(480, 270);
+    context.rotate(time * 0.001);
+    context.strokeStyle = "#9a7cff";
+    context.shadowColor = "#9a7cff";
+    context.shadowBlur = 20;
+    context.lineWidth = 3;
+    context.setLineDash([18, 12]);
+    context.beginPath();
+    context.arc(0, 0, 210, 0, Math.PI * 2);
+    context.stroke();
+    context.setLineDash([]);
+    context.restore();
+  }
+
   for (const obstacle of gameplay.obstacles) {
     const obstacleX = movingObstacleX(obstacle, time);
     context.save();
@@ -1090,4 +1181,31 @@ function getSurpriseGapOffset(platform, time) {
   if (!platform.surpriseGap) return 0;
   const pulse = Math.sin(time * 0.0035 + (platform.phase || 0));
   return pulse * 24;
+}
+
+function applyMagneticFields(delta, time) {
+  const fields = gameplay.levelData.magneticFields || [];
+  for (const field of fields) {
+    const dx = field.x - gameplay.ballX;
+    const dy = field.y - gameplay.ballY;
+    const distance = Math.sqrt(dx * dx + dy * dy) || 1;
+    if (distance >= field.radius) continue;
+    const strength = (1 - distance / field.radius) * field.force * delta;
+    const direction = field.mode === "repel" ? -1 : 1;
+    gameplay.ballVX += dx / distance * strength * direction;
+    gameplay.ballVY += dy / distance * strength * direction;
+  }
+}
+
+function applyRotatingField(delta, time) {
+  if (!gameplay.levelData.rotatingField) return;
+  const centerX = 480;
+  const centerY = 270;
+  const dx = gameplay.ballX - centerX;
+  const dy = gameplay.ballY - centerY;
+  const distance = Math.sqrt(dx * dx + dy * dy) || 1;
+  if (distance > 230) return;
+  const spin = Math.sin(time * 0.0012) * 180 * delta;
+  gameplay.ballVX += (-dy / distance) * spin;
+  gameplay.ballVY += (dx / distance) * spin;
 }
