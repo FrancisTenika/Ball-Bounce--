@@ -401,6 +401,23 @@ const LEVELS = Object.freeze([
   }
 ]);
 
+const LEVEL_VISUALS = Object.freeze([
+  { name: "Signal", colors: ["#35f2ff", "#ff4fd8", "#713cff"], detail: "waves", accent: "#ffe66d" },
+  { name: "Pulse", colors: ["#ff4fd8", "#9a7cff", "#35f2ff"], detail: "orbits", accent: "#ffe66d" },
+  { name: "Rift", colors: ["#ff355e", "#ff9f43", "#713cff"], detail: "rift", accent: "#35f2ff" },
+  { name: "Velocity", colors: ["#ffe66d", "#ff7a45", "#ff4fd8"], detail: "speed", accent: "#35f2ff" },
+  { name: "Ascent", colors: ["#35f2ff", "#4fffb0", "#9a7cff"], detail: "stair", accent: "#ffe66d" },
+  { name: "Gravity", colors: ["#9a7cff", "#35f2ff", "#ff4fd8"], detail: "inverse", accent: "#ffe66d" },
+  { name: "Spikes", colors: ["#ff355e", "#ff7a45", "#ffe66d"], detail: "spikes", accent: "#35f2ff" },
+  { name: "Nova", colors: ["#35f2ff", "#ff4fd8", "#ffe66d"], detail: "nova", accent: "#fff" },
+  { name: "Maze", colors: ["#4fffb0", "#35f2ff", "#713cff"], detail: "maze", accent: "#ff4fd8" },
+  { name: "Laser", colors: ["#ff355e", "#ff4fd8", "#35f2ff"], detail: "lasers", accent: "#fff" },
+  { name: "Magnetic", colors: ["#35f2ff", "#ff4fd8", "#9a7cff"], detail: "magnetic", accent: "#ffe66d" },
+  { name: "Gyro", colors: ["#9a7cff", "#4fffb0", "#35f2ff"], detail: "gyro", accent: "#ff4fd8" },
+  { name: "Chaos", colors: ["#ff355e", "#ff4fd8", "#ffe66d"], detail: "chaos", accent: "#35f2ff" },
+  { name: "Zenith", colors: ["#ffe66d", "#ff355e", "#35f2ff"], detail: "zenith", accent: "#fff" },
+  { name: "Omega", colors: ["#35f2ff", "#ff4fd8", "#ffe66d"], detail: "omega", accent: "#fff" }
+]);
 
 const canvas = document.getElementById("gameCanvas");
 const context = canvas.getContext("2d");
@@ -456,13 +473,14 @@ const gameplay = {
   levelComplete: false
 };
 
+const palette = ["#35f2ff", "#ff4fd8", "#ffe66d", "#9a7cff"];
+
 try {
   gameplay.unlockedLevel = Math.min(14, Math.max(0, Number(localStorage.getItem("ballBounceUnlocked") || 0)));
 } catch (_error) {
   gameplay.unlockedLevel = 0;
 }
 
-const palette = ["#35f2ff", "#ff4fd8", "#ffe66d", "#9a7cff"];
 let previousTime = 0;
 let audioContext = null;
 
@@ -511,25 +529,39 @@ function drawBackground(time) {
   const width = GAME_CONFIG.targetWidth;
   const height = GAME_CONFIG.targetHeight;
   const glowTime = time * 0.001;
+  const levelIndex = gameplay.currentLevel;
+  const visual = LEVEL_VISUALS[levelIndex] || LEVEL_VISUALS[0];
+  const [a, b, c] = visual.colors;
 
   context.clearRect(0, 0, width, height);
-  const background = context.createRadialGradient(width * 0.5, height * 0.52, 20, width * 0.5, height * 0.52, 430);
-  background.addColorStop(0, "rgba(39, 18, 96, 0.95)");
-  background.addColorStop(0.55, "rgba(16, 7, 52, 0.96)");
+
+  const background = context.createRadialGradient(
+    width * (0.5 + Math.sin(glowTime * 0.35) * 0.12),
+    height * (0.52 + Math.cos(glowTime * 0.28) * 0.08),
+    20,
+    width * 0.5,
+    height * 0.5,
+    470
+  );
+  background.addColorStop(0, `${c}55`);
+  background.addColorStop(0.38, `${b}22`);
+  background.addColorStop(0.72, "rgba(16, 7, 52, 0.96)");
   background.addColorStop(1, "#070219");
   context.fillStyle = background;
   context.fillRect(0, 0, width, height);
 
   context.save();
-  context.strokeStyle = "rgba(53, 242, 255, 0.09)";
+  context.globalAlpha = 0.12;
+  context.strokeStyle = a;
   context.lineWidth = 1;
-  for (let x = 40; x < width; x += 40) {
+  const offset = (time * 0.012) % 40;
+  for (let x = offset - 40; x < width + 40; x += 40) {
     context.beginPath();
     context.moveTo(x, 0);
     context.lineTo(x, height);
     context.stroke();
   }
-  for (let y = 40; y < height; y += 40) {
+  for (let y = offset - 40; y < height + 40; y += 40) {
     context.beginPath();
     context.moveTo(0, y);
     context.lineTo(width, y);
@@ -538,13 +570,65 @@ function drawBackground(time) {
   context.restore();
 
   context.save();
+  context.globalCompositeOperation = "lighter";
+  for (let i = 0; i < 34; i += 1) {
+    const seed = i * 91.7;
+    const x = (seed * 7.13 + Math.sin(glowTime * (0.15 + (i % 5) * 0.03) + i) * 28) % (width + 40);
+    const y = (seed + time * (0.018 + (i % 4) * 0.006)) % (height + 30);
+    const color = visual.colors[i % visual.colors.length];
+    context.globalAlpha = 0.28 + (Math.sin(glowTime * 2 + i) + 1) * 0.22;
+    context.fillStyle = color;
+    context.shadowColor = color;
+    context.shadowBlur = 10 + (i % 3) * 5;
+    context.beginPath();
+    context.arc((x + width + 40) % (width + 40) - 20, (y + height + 30) % (height + 30) - 15, 1 + (i % 3), 0, Math.PI * 2);
+    context.fill();
+  }
+  context.restore();
+
+  context.save();
+  context.globalAlpha = 0.16;
+  context.strokeStyle = visual.accent;
+  context.lineWidth = 2;
+  context.setLineDash([10, 18]);
+  context.lineDashOffset = -glowTime * 18;
+
+  if (visual.detail === "orbits" || visual.detail === "nova" || visual.detail === "gyro" || visual.detail === "omega") {
+    for (let ring = 0; ring < 3; ring += 1) {
+      context.beginPath();
+      context.arc(width * 0.5, height * 0.5, 85 + ring * 72 + Math.sin(glowTime + ring) * 8, 0, Math.PI * 2);
+      context.stroke();
+    }
+  } else if (visual.detail === "rift" || visual.detail === "chaos") {
+    context.beginPath();
+    context.moveTo(width * 0.12, height * 0.72);
+    for (let x = width * 0.12; x < width * 0.88; x += 18) {
+      context.lineTo(x, height * 0.5 + Math.sin(x * 0.035 + glowTime * 4) * 55);
+    }
+    context.stroke();
+  } else if (visual.detail === "maze" || visual.detail === "magnetic") {
+    for (let i = 0; i < 5; i += 1) {
+      context.strokeRect(100 + i * 150, 95 + (i % 2) * 70, 220 - i * 18, 210);
+    }
+  } else {
+    for (let i = 0; i < 7; i += 1) {
+      context.beginPath();
+      context.moveTo(i * 150 - 40, height);
+      context.lineTo(i * 150 + 60, height * 0.38);
+      context.stroke();
+    }
+  }
+  context.setLineDash([]);
+  context.restore();
+
+  context.save();
   for (const particle of openingParticles) {
     particle.y -= particle.speed * 0.012;
     if (particle.y < -8) particle.y = height + 8;
     const twinkle = 0.35 + (Math.sin(glowTime * 3 + particle.phase) + 1) * 0.32;
     context.globalAlpha = twinkle;
-    context.fillStyle = particle.color;
-    context.shadowColor = particle.color;
+    context.fillStyle = visual.colors[Math.floor(particle.phase * 10) % visual.colors.length];
+    context.shadowColor = context.fillStyle;
     context.shadowBlur = 12;
     context.beginPath();
     context.arc(particle.x + Math.sin(glowTime + particle.phase) * 5, particle.y, particle.size, 0, Math.PI * 2);
@@ -816,20 +900,17 @@ function updateGameplay(delta, time) {
 
   for (const obstacle of gameplay.obstacles) {
     const obstacleX = movingObstacleX(obstacle, time);
-    const nearestX = Math.max(obstacleX, Math.min(gameplay.ballX, obstacleX + obstacle.width));
-    const nearestY = Math.max(obstacle.y, Math.min(gameplay.ballY, obstacle.y + obstacle.height));
-    const dx = gameplay.ballX - nearestX;
-    const dy = gameplay.ballY - nearestY;
-    if (dx * dx + dy * dy < gameplay.radius * gameplay.radius) {
-      gameplay.ballVX *= -1;
-      gameplay.ballVY = -Math.abs(gameplay.ballVY);
-      gameplay.ballX += gameplay.ballVX * delta * 2;
-      gameplay.ballY += gameplay.ballVY * delta * 2;
-      gameplay.score = Math.max(0, gameplay.score - 5);
-      updateHud();
-      emitGlow(gameplay.ballX, gameplay.ballY, "#ff355e");
-      playTone(220);
-    }
+    context.save();
+    context.translate(obstacleX + obstacle.width / 2, obstacle.y + obstacle.height / 2);
+    context.rotate(time * 0.0015 * (gameplay.currentLevel % 2 ? 1 : -1));
+    context.shadowColor = "#ff355e";
+    context.shadowBlur = 16;
+    context.fillStyle = "rgba(255,53,94,0.18)";
+    context.strokeStyle = "#ff355e";
+    context.lineWidth = 3;
+    context.fillRect(-obstacle.width / 2, -obstacle.height / 2, obstacle.width, obstacle.height);
+    context.strokeRect(-obstacle.width / 2, -obstacle.height / 2, obstacle.width, obstacle.height);
+    context.restore();
   }
 
   for (const hazard of gameplay.hazards) {
@@ -941,21 +1022,31 @@ function updateGameplay(delta, time) {
 }
 
 function drawPlatforms(time) {
+  const visual = LEVEL_VISUALS[gameplay.currentLevel] || LEVEL_VISUALS[0];
   for (const platform of gameplay.platforms) {
     if (!platformIsVisible(platform, time)) continue;
     const x = movingPlatformX(platform, time);
     const y = movingPlatformY(platform, time);
+    const pulse = 0.68 + (Math.sin(time * 0.004 + platform.y) + 1) * 0.16;
+
     context.save();
-    context.shadowColor = "#ff4fd8";
-    context.shadowBlur = 18;
+    context.globalAlpha = pulse;
+    context.shadowColor = visual.colors[1];
+    context.shadowBlur = 24;
     const gradient = context.createLinearGradient(x, y, x + platform.width, y);
-    gradient.addColorStop(0, "#713cff");
-    gradient.addColorStop(0.5, "#ff4fd8");
-    gradient.addColorStop(1, "#35f2ff");
+    gradient.addColorStop(0, visual.colors[0]);
+    gradient.addColorStop(0.48, visual.colors[1]);
+    gradient.addColorStop(1, visual.colors[2]);
     context.fillStyle = gradient;
-    context.fillRect(x, y, platform.width, platform.height);
-    context.fillStyle = "rgba(255,255,255,0.72)";
-    context.fillRect(x + 8, y + 2, platform.width - 16, 2);
+    context.beginPath();
+    context.roundRect(x, y, platform.width, platform.height, 6);
+    context.fill();
+
+    const shineX = x + ((time * 0.12 + platform.x) % (platform.width + 60)) - 30;
+    context.shadowBlur = 12;
+    context.fillStyle = visual.accent;
+    context.globalAlpha = 0.72;
+    context.fillRect(Math.max(x, shineX), y + 2, 24, 2);
     context.restore();
   }
 }
@@ -1000,7 +1091,7 @@ function drawLevelObjects(time) {
     const obstacleX = movingObstacleX(obstacle, time);
     context.save();
     context.translate(obstacleX + obstacle.width / 2, obstacle.y + obstacle.height / 2);
-    context.rotate(time * 0.0015);
+    context.rotate(time * 0.0015 * (gameplay.currentLevel % 2 ? 1 : -1));
     context.shadowColor = "#ff355e";
     context.shadowBlur = 16;
     context.fillStyle = "rgba(255,53,94,0.18)";
@@ -1067,25 +1158,31 @@ function drawLevelObjects(time) {
 
 function drawGameplay(time) {
   const paddleY = 480;
+  const visual = LEVEL_VISUALS[gameplay.currentLevel] || LEVEL_VISUALS[0];
   drawPlatforms(time);
   drawLevelObjects(time);
 
   context.save();
-  context.shadowColor = "#35f2ff";
-  context.shadowBlur = 22;
-  context.fillStyle = "#35f2ff";
-  context.fillRect(gameplay.paddleX, paddleY, gameplay.paddleWidth, 12);
-  context.fillStyle = "#d9feff";
-  context.fillRect(gameplay.paddleX + 12, paddleY + 2, gameplay.paddleWidth - 24, 3);
+  context.shadowColor = visual.colors[0];
+  context.shadowBlur = 26;
+  const paddleGradient = context.createLinearGradient(gameplay.paddleX, paddleY, gameplay.paddleX + gameplay.paddleWidth, paddleY);
+  paddleGradient.addColorStop(0, visual.colors[0]);
+  paddleGradient.addColorStop(0.5, visual.colors[1]);
+  paddleGradient.addColorStop(1, visual.colors[2]);
+  context.fillStyle = paddleGradient;
+  context.beginPath();
+  context.roundRect(gameplay.paddleX, paddleY, gameplay.paddleWidth, 12, 6);
+  context.fill();
   context.restore();
 
   context.save();
-  context.shadowColor = "#ff70dd";
-  context.shadowBlur = 28;
-  const gradient = context.createRadialGradient(gameplay.ballX - 5, gameplay.ballY - 7, 2, gameplay.ballX, gameplay.ballY, gameplay.radius);
-  gradient.addColorStop(0, "#fff9af");
-  gradient.addColorStop(0.3, "#ffe66d");
-  gradient.addColorStop(1, "#ff4fd8");
+  context.shadowColor = visual.colors[1];
+  context.shadowBlur = 34;
+  const gradient = context.createRadialGradient(gameplay.ballX - 7, gameplay.ballY - 9, 2, gameplay.ballX, gameplay.ballY, gameplay.radius + 4);
+  gradient.addColorStop(0, "#ffffff");
+  gradient.addColorStop(0.18, visual.accent);
+  gradient.addColorStop(0.58, visual.colors[1]);
+  gradient.addColorStop(1, visual.colors[0]);
   context.fillStyle = gradient;
   context.beginPath();
   context.arc(gameplay.ballX, gameplay.ballY, gameplay.radius, 0, Math.PI * 2);
@@ -1097,7 +1194,7 @@ function drawGameplay(time) {
     context.globalAlpha = particle.life;
     context.fillStyle = particle.color;
     context.shadowColor = particle.color;
-    context.shadowBlur = 10;
+    context.shadowBlur = 14;
     context.beginPath();
     context.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
     context.fill();
@@ -1107,8 +1204,12 @@ function drawGameplay(time) {
   for (const ball of gameplay.extraBalls) {
     context.save();
     context.shadowColor = ball.color;
-    context.shadowBlur = 24;
-    context.fillStyle = ball.color;
+    context.shadowBlur = 30;
+    const extraGradient = context.createRadialGradient(ball.x - 4, ball.y - 5, 2, ball.x, ball.y, ball.radius);
+    extraGradient.addColorStop(0, "#ffffff");
+    extraGradient.addColorStop(0.35, ball.color);
+    extraGradient.addColorStop(1, visual.colors[2]);
+    context.fillStyle = extraGradient;
     context.beginPath();
     context.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
     context.fill();
