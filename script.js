@@ -453,12 +453,21 @@ const targetProgress = document.querySelector(".target-progress");
 const levelProgressText = document.getElementById("levelProgressText");
 const levelProgressFill = document.getElementById("levelProgressFill");
 const hudFeedback = document.getElementById("hudFeedback");
+const musicToggle = document.getElementById("musicToggle");
+const musicLabel = document.getElementById("musicLabel");
+const pauseButton = document.getElementById("pauseButton");
+const pauseModal = document.getElementById("pauseModal");
+const resumeButton = document.getElementById("resumeButton");
+const touchLeft = document.getElementById("touchLeft");
+const touchRight = document.getElementById("touchRight");
 
 const openingParticles = [];
 const gameplay = {
   started: false,
+  paused: false,
   gameOver: false,
   soundEnabled: true,
+  musicEnabled: true,
   keys: new Set(),
   paddleX: 420,
   paddleWidth: 120,
@@ -491,6 +500,7 @@ try {
 let previousTime = 0;
 let audioContext = null;
 let feedbackTimer = 0;
+let musicTimer = 0;
 
 function resizeCanvas() {
   const rect = canvas.getBoundingClientRect();
@@ -531,6 +541,41 @@ function playTone(frequency = 440, duration = 0.08) {
   } catch (_error) {
     gameplay.soundEnabled = false;
   }
+}
+
+function ensureAudioContext() {
+  try {
+    audioContext ||= new (window.AudioContext || window.webkitAudioContext)();
+    if (audioContext.state === "suspended") audioContext.resume();
+  } catch (_error) {
+    gameplay.soundEnabled = false;
+  }
+}
+
+function playMusicNote(frequency, duration = 0.28) {
+  if (!gameplay.musicEnabled || !gameplay.started || gameplay.paused) return;
+  ensureAudioContext();
+  if (!audioContext) return;
+  const oscillator = audioContext.createOscillator();
+  const gain = audioContext.createGain();
+  oscillator.type = "triangle";
+  oscillator.frequency.value = frequency;
+  gain.gain.setValueAtTime(0.018, audioContext.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + duration);
+  oscillator.connect(gain);
+  gain.connect(audioContext.destination);
+  oscillator.start();
+  oscillator.stop(audioContext.currentTime + duration);
+}
+
+function startMusicLoop() {
+  window.clearInterval(musicTimer);
+  const notes = [110, 130.81, 146.83, 164.81, 146.83, 130.81];
+  let index = 0;
+  musicTimer = window.setInterval(() => {
+    playMusicNote(notes[index % notes.length]);
+    index += 1;
+  }, 520);
 }
 
 function drawBackground(time) {
@@ -864,6 +909,14 @@ function loseLife() {
 }
 
 function updateGameplay(delta, time) {
+  const steps = Math.max(1, Math.ceil(delta / 0.008));
+  const step = delta / steps;
+  for (let index = 0; index < steps; index += 1) {
+    updateGameplayStep(step, time + index * step * 1000);
+  }
+}
+
+function updateGameplayStep(delta, time) {
   const level = gameplay.levelData;
   if (!level || gameplay.gameOver) return;
 
@@ -872,16 +925,19 @@ function updateGameplay(delta, time) {
   gameplay.paddleX = Math.max(20, Math.min(GAME_CONFIG.targetWidth - gameplay.paddleWidth - 20, gameplay.paddleX));
 
   gameplay.ballVY += level.gravity * getGravityMultiplier(level, time) * delta;
-  gameplay.ballX += gameplay.ballVX * getDirectionShift(level, time) * delta;
-  gameplay.ballY += gameplay.ballVY * delta;
+
+  if (level.speedRamp) {
+    const horizontalDirection = Math.sign(gameplay.ballVX) || 1;
+    gameplay.ballVX += horizontalDirection * level.speedRamp * delta;
+  }
 
   applyMagneticFields(delta, time);
   applyRotatingField(delta, time);
 
-  if (level.speedRamp) {
-    const horizontalDirection = Math.sign(gameplay.ballVX) || 1;
-    gameplay.ballVX = Math.max(-520, Math.min(520, gameplay.ballVX + horizontalDirection * level.speedRamp * delta));
-  }
+  gameplay.ballVX = Math.max(-520, Math.min(520, gameplay.ballVX));
+  gameplay.ballVY = Math.max(-620, Math.min(620, gameplay.ballVY));
+  gameplay.ballX += gameplay.ballVX * getDirectionShift(level, time) * delta;
+  gameplay.ballY += gameplay.ballVY * delta;
 
   if (gameplay.ballX - gameplay.radius < 0) {
     gameplay.ballX = gameplay.radius;
@@ -939,52 +995,37 @@ function updateGameplay(delta, time) {
 
   for (const obstacle of gameplay.obstacles) {
     const obstacleX = movingObstacleX(obstacle, time);
-    context.save();
-    context.translate(obstacleX + obstacle.width / 2, obstacle.y + obstacle.height / 2);
-    context.rotate(time * 0.0015 * (gameplay.currentLevel % 2 ? 1 : -1));
-    context.shadowColor = "#ff355e";
-    context.shadowBlur = 16;
-    context.fillStyle = "rgba(255,53,94,0.18)";
-    context.strokeStyle = "#ff355e";
-    context.lineWidth = 3;
-    context.fillRect(-obstacle.width / 2, -obstacle.height / 2, obstacle.width, obstacle.height);
-    context.strokeRect(-obstacle.width / 2, -obstacle.height / 2, obstacle.width, obstacle.height);
-    context.restore();
+    const nearestX = Math.max(obstacleX, Math.min(gameplay.ballX, obstacleX + obstacle.width));
+    const nearestY = Math.max(obstacle.y, Math.min(gameplay.ballY, obstacle.y + obstacle.height));
+    const dx = gameplay.ballX - nearestX;
+    const dy = gameplay.ballY - nearestY;
+    if (dx * dx + dy * dy < gameplay.radius * gameplay.radius) {
+      const distance = Math.sqrt(dx * dx + dy * dy) || 1;
+      gameplay.ballVX += (dx / distance) * 55;
+      gameplay.ballVY -= Math.abs(dy / distance) * 45;
+      gameplay.ballVX = Math.max(-520, Math.min(520, gameplay.ballVX));
+      gameplay.ballVY = Math.max(-620, Math.min(620, gameplay.ballVY));
+      gameplay.score = Math.max(0, gameplay.score - 5);
+      updateHud();
+      showHudFeedback("OBSTACLE HIT // -5", "danger");
+      emitGlow(gameplay.ballX, gameplay.ballY, "#ff355e");
+      playTone(220);
+    }
   }
 
   for (const hazard of gameplay.hazards) {
     if (!isHazardActive(hazard, time)) continue;
     const y = getHazardY(hazard, time);
-    context.save();
-    context.fillStyle = "#ff355e";
-    context.shadowColor = "#ff355e";
-    context.shadowBlur = hazard.laser ? 26 : 18;
-
-    if (hazard.laser) {
-      const pulse = 0.65 + (Math.sin(time * 0.012 + hazard.phase) + 1) * 0.18;
-      context.globalAlpha = pulse;
-      context.fillRect(hazard.x, y, hazard.width, hazard.height);
-      context.fillStyle = "#fff4f6";
-      context.fillRect(hazard.x + 3, y, 4, hazard.height);
-    } else {
-      context.fillRect(hazard.x, y, hazard.width, hazard.height);
-      context.fillStyle = "rgba(255,255,255,0.7)";
-      for (let x = hazard.x; x < hazard.x + hazard.width; x += 16) {
-        context.fillRect(x, y + 3, 7, 2);
-      }
-      if (hazard.spikes) {
-        context.fillStyle = "#ff355e";
-        for (let x = hazard.x; x < hazard.x + hazard.width; x += 22) {
-          context.beginPath();
-          context.moveTo(x, y);
-          context.lineTo(x + 11, y - 14);
-          context.lineTo(x + 22, y);
-          context.closePath();
-          context.fill();
-        }
-      }
+    if (gameplay.ballX + gameplay.radius >= hazard.x && gameplay.ballX - gameplay.radius <= hazard.x + hazard.width &&
+        gameplay.ballY + gameplay.radius >= y && gameplay.ballY - gameplay.radius <= y + hazard.height) {
+      gameplay.ballVY *= -0.88;
+      gameplay.ballVX += (hazard.direction || 1) * 30;
+      gameplay.score = Math.max(0, gameplay.score - 20);
+      updateHud();
+      showHudFeedback(hazard.laser ? "LASER HIT // -20" : "HAZARD HIT // -20", "danger");
+      emitGlow(gameplay.ballX, y, "#ff355e");
+      playTone(hazard.laser ? 190 : 170);
     }
-    context.restore();
   }
 
   for (const target of gameplay.targets) {
@@ -1240,11 +1281,13 @@ function drawGameplay(time) {
   }
   context.restore();
 
+
+
   for (const ball of gameplay.extraBalls) {
     context.save();
     context.shadowColor = ball.color;
     context.shadowBlur = 30;
-    const extraGradient = context.createRadialGradient(ball.x - 4, ball.y - 5, 2, ball.x, ball.y, ball.radius);
+    const extraGradient = context.createRadialGradient(ball.x - 4, ball.y - 5,                                 2, ball.x, ball.y, ball.radius);
     extraGradient.addColorStop(0, "#ffffff");
     extraGradient.addColorStop(0.35, ball.color);
     extraGradient.addColorStop(1, visual.colors[2]);
@@ -1263,7 +1306,7 @@ function animate(time) {
 
   if (!gameplay.started && !gameplay.gameOver && !gameplay.levelComplete) {
     drawOpeningBall(time);
-  } else if (gameplay.started) {
+  } else if (gameplay.started && !gameplay.paused) {
     updateGameplay(delta, time);
     drawGameplay(time);
   } else {
@@ -1299,11 +1342,16 @@ function loadLevel(levelIndex = 0) {
 
 function restartGame() {
   gameplay.started = true;
-   gameplay.gameOver = false;
+  gameplay.paused = false;
+  gameplay.gameOver = false;
+  gameplay.levelComplete = false;
   gameplay.score = 0;
   gameplay.lives = 3;
   gameplay.keys.clear();
   gameOverModal.hidden = true;
+  levelCompleteModal.hidden = true;
+  victoryModal.hidden = true;
+  pauseModal.hidden = true;
   openingScreen.classList.add("hidden");
   guideModal.hidden = true;
   gameHud.hidden = false;
@@ -1311,15 +1359,21 @@ function restartGame() {
   loadLevel(0);
   statusText.textContent = "GAME ACTIVE";
   playTone(620, 0.12);
+  startMusicLoop();
 }
 
 function startGame() {
-  if (gameplay.started) return;
-  if (gameplay.gameOver) {
-    restartGame();
-    return;
-  }
   gameplay.started = true;
+  gameplay.paused = false;
+  gameplay.gameOver = false;
+  gameplay.levelComplete = false;
+  gameplay.score = 0;
+  gameplay.lives = 3;
+  gameplay.keys.clear();
+  gameOverModal.hidden = true;
+  levelCompleteModal.hidden = true;
+  victoryModal.hidden = true;
+  pauseModal.hidden = true;
   openingScreen.classList.add("hidden");
   guideModal.hidden = true;
   gameHud.hidden = false;
@@ -1327,7 +1381,26 @@ function startGame() {
   loadLevel(0);
   statusText.textContent = "GAME ACTIVE";
   playTone(620, 0.12);
-  canvas.focus?.();
+  startMusicLoop();
+}
+
+function togglePause(forceResume = false) {
+  if (!gameplay.started || gameplay.gameOver || gameplay.levelComplete) return;
+  gameplay.paused = forceResume ? false : !gameplay.paused;
+  pauseModal.hidden = !gameplay.paused;
+  pauseButton.textContent = gameplay.paused ? "▶" : "Ⅱ";
+  pauseButton.setAttribute("aria-label", gameplay.paused ? "Resume game" : "Pause game");
+  statusText.textContent = gameplay.paused ? "GAME PAUSED" : "GAME ACTIVE";
+  if (gameplay.paused) gameplay.keys.clear();
+  playTone(gameplay.paused ? 220 : 520, 0.08);
+}
+
+function toggleMusic() {
+  gameplay.musicEnabled = !gameplay.musicEnabled;
+  musicToggle.setAttribute("aria-pressed", String(gameplay.musicEnabled));
+  musicToggle.setAttribute("aria-label", gameplay.musicEnabled ? "Turn music off" : "Turn music on");
+  musicLabel.textContent = gameplay.musicEnabled ? "MUSIC ON" : "MUSIC OFF";
+  if (gameplay.musicEnabled) playTone(330, 0.14);
 }
 
 function toggleSound() {
@@ -1365,8 +1438,10 @@ nextLevelButton.addEventListener("click", () => {
     const nextIndex = gameplay.currentLevel + 1;
     if (nextIndex > gameplay.unlockedLevel) return;
     levelCompleteModal.hidden = true;
+    gameplay.paused = false;
+    pauseModal.hidden = true;
+    pauseButton.textContent = "Ⅱ";
     gameplay.started = true;
-    restartButton.hidden = false;
     loadLevel(nextIndex);
   }
   statusText.textContent = "GAME ACTIVE";
@@ -1381,26 +1456,63 @@ guideModal.addEventListener("click", (event) => {
   if (event.target === guideModal) closeGuideModal();
 });
 soundToggle.addEventListener("click", toggleSound);
+musicToggle.addEventListener("click", toggleMusic);
+pauseButton.addEventListener("click", () => togglePause());
+resumeButton.addEventListener("click", () => togglePause(true));
+
 window.addEventListener("keydown", (event) => {
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+  if (key === "p" || event.key === "Escape") {
+    if (!guideModal.hidden) {
+      closeGuideModal();
+    } else {
+      event.preventDefault();
+      togglePause();
+    }
+    return;
+  }
   gameplay.keys.add(key);
-  if (event.key === "Escape" && !guideModal.hidden) closeGuideModal();
   if (event.key === "r" || event.key === "R") restartGame();
 });
 window.addEventListener("keyup", (event) => {
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
   gameplay.keys.delete(key);
 });
+
+function bindTouchButton(button, key) {
+  const press = (event) => {
+    event.preventDefault();
+    if (!gameplay.started || gameplay.paused) return;
+    button.setPointerCapture?.(event.pointerId);
+    gameplay.keys.add(key);
+  };
+  const release = (event) => {
+    event.preventDefault();
+    gameplay.keys.delete(key);
+  };
+  button.addEventListener("pointerdown", press);
+  button.addEventListener("pointerup", release);
+  button.addEventListener("pointercancel", release);
+  button.addEventListener("pointerleave", release);
+}
+
+bindTouchButton(touchLeft, "ArrowLeft");
+bindTouchButton(touchRight, "ArrowRight");
+
 canvas.addEventListener("pointerdown", (event) => {
-  if (!gameplay.started) return;
+  if (!gameplay.started || gameplay.paused) return;
+  event.preventDefault();
   canvas.setPointerCapture?.(event.pointerId);
+  updatePaddleFromPointer(event);
 });
-canvas.addEventListener("pointermove", (event) => {
-  if (!gameplay.started) return;
-  const rect = canvas.getBoundingClientRect();
-  const x = (event.clientX - rect.left) / rect.width * GAME_CONFIG.targetWidth;
-  gameplay.paddleX = Math.max(20, Math.min(GAME_CONFIG.targetWidth - gameplay.paddleWidth - 20, x - gameplay.paddleWidth / 2));
+canvas.addEventListener("pointermove", updatePaddleFromPointer);
+canvas.addEventListener("pointerup", (event) => {
+  updatePaddleFromPointer(event);
+  canvas.releasePointerCapture?.(event.pointerId);
 });
+canvas.addEventListener("touchstart", (event) => event.preventDefault(), { passive: false });
+canvas.addEventListener("touchmove", (event) => event.preventDefault(), { passive: false });
+
 window.addEventListener("resize", resizeCanvas);
 window.addEventListener("DOMContentLoaded", initializeGame);
 
@@ -1442,4 +1554,12 @@ function applyRotatingField(delta, time) {
   const spin = Math.sin(time * 0.0012) * 180 * delta;
   gameplay.ballVX += (-dy / distance) * spin;
   gameplay.ballVY += (dx / distance) * spin;
+}
+
+function updatePaddleFromPointer(event) {
+  if (!gameplay.started || gameplay.paused) return;
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width) return;
+  const localX = (event.clientX - rect.left) * (GAME_CONFIG.targetWidth / rect.width);
+  gameplay.paddleX = Math.max(20, Math.min(GAME_CONFIG.targetWidth - gameplay.paddleWidth - 20, localX - gameplay.paddleWidth * 0.5));
 }
