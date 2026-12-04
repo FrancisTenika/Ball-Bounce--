@@ -1,13 +1,13 @@
 "use strict";
 
 /*
- * BALL BOUNCE — Development Roadmap
+ * BALL BOUNCE â€” Development Roadmap
  * Exactly 15 levels are planned across exactly 25 development phases.
  * Phase 1 canvas setup is preserved. Opening-screen work extends that core.
  *
  * Level groups:
- * 01–03 Neon Basics | 04–06 Momentum | 07–09 Obstacles
- * 10–12 Precision | 13–15 Master Arcade
+ * 01â€“03 Neon Basics | 04â€“06 Momentum | 07â€“09 Obstacles
+ * 10â€“12 Precision | 13â€“15 Master Arcade
  *
  * Phase roadmap:
  * 01 Core canvas setup            02 Ball physics
@@ -802,7 +802,7 @@ function drawOpeningBall(time) {
   context.translate(width * 0.5, ballY);
   context.beginPath();
   context.arc(0, 0, 78, 0, Math.PI * 2);
-  context.strokeStyle = "rgba(255, 79, 216, 0.16)";
+  context.strokeStyle = "rgba(255,79,216,0.16)";
   context.lineWidth = 18;
   context.stroke();
 
@@ -837,16 +837,17 @@ function drawOpeningBall(time) {
 
 function addScorePopup(text, x, y, color = "#ffe66d") {
   gameplay.scorePopups.push({ text, x, y, life: 1, color });
-  if (gameplay.scorePopups.length > 12) gameplay.scorePopups.shift();
+  if (gameplay.scorePopups.length > 8) gameplay.scorePopups.shift();
 }
 
 function addImpactRing(x, y, color = "#35f2ff", size = 20) {
   gameplay.impactRings.push({ x, y, color, size, life: 1 });
-  if (gameplay.impactRings.length > 10) gameplay.impactRings.shift();
+  if (gameplay.impactRings.length > 6) gameplay.impactRings.shift();
 }
 
 function emitGlow(x, y, color = "#35f2ff") {
-  for (let i = 0; i < 14; i += 1) {
+  const particleCount = renderSettings.reducedMotion ? 6 : 10;
+  for (let i = 0; i < particleCount; i += 1) {
     const angle = (i / 14) * Math.PI * 2 + Math.random() * 0.18;
     const speed = 70 + Math.random() * 210;
     gameplay.particles.push({
@@ -872,7 +873,7 @@ function showHudFeedback(message, type = "") {
 
 function updateHud() {
   scoreValue.textContent = String(gameplay.score).padStart(4, "0");
-  livesValue.textContent = Array.from({ length: 3 }, (_, index) => index < gameplay.lives ? "●" : "○").join("  ");
+  livesValue.textContent = Array.from({ length: 3 }, (_, index) => index < gameplay.lives ? "â—" : "â—‹").join("  ");
 
   const total = gameplay.targets.length;
   const collected = gameplay.targets.filter((target) => !target.active).length;
@@ -1205,91 +1206,6 @@ function updateGameplayStep(delta, time) {
     ring.life -= 2 * delta;
   }
   gameplay.impactRings = gameplay.impactRings.filter((ring) => ring.life > 0);
-
-  context.save();
-  context.globalCompositeOperation = "lighter";
-  for (let index = 0; index < gameplay.ballTrail.length; index += 1) {
-    const point = gameplay.ballTrail[index];
-    const progress = (index + 1) / gameplay.ballTrail.length;
-    context.globalAlpha = progress * 0.24;
-    context.fillStyle = visual.colors[index % visual.colors.length];
-    context.shadowColor = context.fillStyle;
-    context.shadowBlur = 16;
-    context.beginPath();
-    context.arc(point.x, point.y, Math.max(2, gameplay.radius * progress * 0.72), 0, Math.PI * 2);
-    context.fill();
-  }
-  context.restore();
-
-  context.save();
-  context.globalCompositeOperation = "source-over";
-  context.shadowColor = visual.colors[1];
-  context.shadowBlur = 42;
-  const gradient = context.createRadialGradient(gameplay.ballX - 7, gameplay.ballY - 9, 2, gameplay.ballX, gameplay.ballY, gameplay.radius + 4);
-  gradient.addColorStop(0, "#ffffff");
-  gradient.addColorStop(0.18, visual.accent);
-  gradient.addColorStop(0.58, visual.colors[1]);
-  gradient.addColorStop(1, visual.colors[0]);
-  context.fillStyle = gradient;
-  context.beginPath();
-  context.arc(gameplay.ballX, gameplay.ballY, gameplay.radius, 0, Math.PI * 2);
-  context.fill();
-  context.restore();
-
-  context.save();
-  for (const particle of gameplay.particles) {
-       context.globalAlpha = particle.life;
-    context.fillStyle = particle.color;
-    context.shadowColor = particle.color;
-    context.shadowBlur = 14;
-    context.beginPath();
-    context.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
-    context.fill();
-  }
-  context.restore();
-
-
-
-  for (const ball of gameplay.extraBalls) {
-    context.save();
-    context.shadowColor = ball.color;
-    context.shadowBlur = 30;
-    const extraGradient = context.createRadialGradient(ball.x - 4, ball.y - 5, 2, ball.x, ball.y, ball.radius);
-    extraGradient.addColorStop(0, "#ffffff");
-    extraGradient.addColorStop(0.35, ball.color);
-    extraGradient.addColorStop(1, visual.colors[2]);
-    context.fillStyle = extraGradient;
-    context.beginPath();
-    context.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
-    context.fill();
-    context.restore();
-  }
-
-  context.save();
-  for (const ring of gameplay.impactRings) {
-    context.globalAlpha = Math.max(0, ring.life);
-    context.strokeStyle = ring.color;
-    context.shadowColor = ring.color;
-    context.shadowBlur = 18;
-    context.lineWidth = 3;
-    context.beginPath();
-    context.arc(ring.x, ring.y, ring.size, 0, Math.PI * 2);
-    context.stroke();
-  }
-  context.restore();
-
-  context.save();
-  context.textAlign = "center";
-  context.textBaseline = "middle";
-  context.font = "900 16px Trebuchet MS, Arial, sans-serif";
-  for (const popup of gameplay.scorePopups) {
-    context.globalAlpha = Math.max(0, popup.life);
-    context.fillStyle = popup.color;
-    context.shadowColor = popup.color;
-    context.shadowBlur = 16;
-    context.fillText(popup.text, popup.x, popup.y);
-  }
-  context.restore();
 }
 
 function drawPlatforms(time) {
@@ -1342,7 +1258,7 @@ function drawLevelObjects(time) {
     if (obstacle.shape === "diamond") {
       context.moveTo(0, -obstacle.height / 2);
       context.lineTo(obstacle.width / 2, 0);
-      context.lineTo(0, obstacle.height / 2);
+                     context.lineTo(0, obstacle.height / 2);
       context.lineTo(-obstacle.width / 2, 0);
       context.closePath();
     } else {
@@ -1395,40 +1311,32 @@ function drawGameplay(time) {
   drawLevelObjects(time);
 
   context.save();
-  context.shadowColor = visual.colors[0];
-  context.shadowBlur = 26;
-  const paddleGradient = context.createLinearGradient(gameplay.paddleX, paddleY, gameplay.paddleX + gameplay.paddleWidth, paddleY);
-  paddleGradient.addColorStop(0, visual.colors[0]);
-  paddleGradient.addColorStop(0.5, "#ffffff");
-  paddleGradient.addColorStop(1, visual.colors[2]);
-  context.fillStyle = paddleGradient;
-  context.beginPath();
-  context.roundRect(gameplay.paddleX, paddleY, gameplay.paddleWidth, 12, 6);
-  context.fill();
+  context.globalCompositeOperation = "lighter";
+  for (let index = 0; index < gameplay.ballTrail.length; index += 1) {
+    const point = gameplay.ballTrail[index];
+    const progress = (index + 1) / gameplay.ballTrail.length;
+    context.globalAlpha = progress * 0.24;
+    context.fillStyle = visual.colors[index % visual.colors.length];
+    context.shadowColor = context.fillStyle;
+    context.shadowBlur = 16;
+    context.beginPath();
+    context.arc(point.x, point.y, Math.max(2, gameplay.radius * progress * 0.72), 0, Math.PI * 2);
+    context.fill();
+  }
   context.restore();
 
   context.save();
   context.globalCompositeOperation = "source-over";
   context.shadowColor = visual.colors[1];
   context.shadowBlur = 42;
-  const ballGradient = context.createRadialGradient(gameplay.ballX - 7, gameplay.ballY - 9, 2, gameplay.ballX, gameplay.ballY, gameplay.radius + 5);
-  ballGradient.addColorStop(0, "#ffffff");
-  ballGradient.addColorStop(0.18, visual.accent);
-  ballGradient.addColorStop(0.58, visual.colors[1]);
-  ballGradient.addColorStop(1, visual.colors[0]);
-  context.fillStyle = ballGradient;
+  const gradient = context.createRadialGradient(gameplay.ballX - 7, gameplay.ballY - 9, 2, gameplay.ballX, gameplay.ballY, gameplay.radius + 4);
+  gradient.addColorStop(0, "#ffffff");
+  gradient.addColorStop(0.18, visual.accent);
+  gradient.addColorStop(0.58, visual.colors[1]);
+  gradient.addColorStop(1, visual.colors[0]);
+  context.fillStyle = gradient;
   context.beginPath();
   context.arc(gameplay.ballX, gameplay.ballY, gameplay.radius, 0, Math.PI * 2);
-  context.fill();
-  context.lineWidth = 3;
-  context.strokeStyle = "#ffffff";
-  context.globalAlpha = 0.95;
-  context.beginPath();
-  context.arc(gameplay.ballX, gameplay.ballY, gameplay.radius + 1, 0, Math.PI * 2);
-  context.stroke();
-  context.fillStyle = "#ffffff";
-  context.beginPath();
-  context.arc(gameplay.ballX - gameplay.radius * 0.35, gameplay.ballY - gameplay.radius * 0.38, 4.5, 0, Math.PI * 2);
   context.fill();
   context.restore();
 
@@ -1443,6 +1351,21 @@ function drawGameplay(time) {
     context.fill();
   }
   context.restore();
+
+  for (const ball of gameplay.extraBalls) {
+    context.save();
+    context.shadowColor = ball.color;
+    context.shadowBlur = 30;
+    const extraGradient = context.createRadialGradient(ball.x - 4, ball.y - 5, 2, ball.x, ball.y, ball.radius);
+    extraGradient.addColorStop(0, "#ffffff");
+    extraGradient.addColorStop(0.35, ball.color);
+    extraGradient.addColorStop(1, visual.colors[2]);
+    context.fillStyle = extraGradient;
+    context.beginPath();
+    context.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+    context.fill();
+    context.restore();
+  }
 
   context.save();
   for (const ring of gameplay.impactRings) {
@@ -1543,7 +1466,7 @@ function togglePause(forceResume = false) {
   if (!gameplay.started || gameplay.gameOver || gameplay.levelComplete) return;
   gameplay.paused = forceResume ? false : !gameplay.paused;
   pauseModal.hidden = !gameplay.paused;
-  pauseButton.textContent = gameplay.paused ? "▶" : "Ⅱ";
+  pauseButton.textContent = gameplay.paused ? "â–¶" : "â…¡";
   pauseButton.setAttribute("aria-label", gameplay.paused ? "Resume game" : "Pause game");
   statusText.textContent = gameplay.paused ? "GAME PAUSED" : "GAME ACTIVE";
   if (gameplay.paused) gameplay.keys.clear();
@@ -1625,7 +1548,7 @@ function renderLevelMap() {
 
     button.className = `level-card ${state}${index === gameplay.currentLevel ? " current" : ""}`.trim();
     button.innerHTML = `
-      <span class="level-status" aria-hidden="true">${completed ? "✓" : unlocked ? "" : "◆"}</span>
+      <span class="level-status" aria-hidden="true">${completed ? "âœ“" : unlocked ? "" : "â—†"}</span>
       <strong>${String(index + 1).padStart(2, "0")}</strong>
       <small>${lockedLevelLabel(level, index, unlocked, completed)}</small>
     `;
@@ -1664,7 +1587,7 @@ function startSelectedLevel(index) {
   gameplay.keys.clear();
   gameHud.hidden = false;
   restartButton.hidden = false;
-  pauseButton.textContent = "Ⅱ";
+  pauseButton.textContent = "â…¡";
   pauseButton.setAttribute("aria-label", "Pause game");
 
   loadLevel(index);
@@ -1960,9 +1883,43 @@ function saveCompletedLevel(levelIndex) {
   } catch (_error) {}
 }
 
-// New code changes
-addImpactRing(480, 270, "#ffe66d", 80);
-addScorePopup("LEVEL COMPLETE +500", 480, 230, "#ffe66d");
+const renderSettings = {
+  reducedMotion: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false,
+  lastRenderTime: 0,
+  openingParticleCount: 0
+};
+
+context.imageSmoothingEnabled = true;
+
+function createOpeningParticles() {
+  openingParticles.length = 0;
+  renderSettings.openingParticleCount = renderSettings.reducedMotion ? 16 : 36;
+  for (let i = 0; i < renderSettings.openingParticleCount; i += 1) {
+    openingParticles.push({
+      x: Math.random() * GAME_CONFIG.targetWidth,
+      y: Math.random() * GAME_CONFIG.targetHeight,
+      size: 1 + Math.random() * 2,
+      speed: 8 + Math.random() * 18,
+      phase: i * 0.37
+    });
+  }
+}
+
+function resizeCanvas() {
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  const width = Math.max(1, Math.round(rect.width * dpr));
+  const height = Math.max(1, Math.round(rect.height * dpr));
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
+  }
+
+  context.setTransform(width / GAME_CONFIG.targetWidth, 0, 0, height / GAME_CONFIG.targetHeight, 0, 0);
+  context.imageSmoothingEnabled = true;
+}
 
 function animate(time) {
   const delta = Math.min((time - previousTime) / 1000 || 0, 0.033);
@@ -1973,9 +1930,6 @@ function animate(time) {
     drawOpeningBall(time);
   } else if (gameplay.started && !gameplay.paused) {
     updateGameplay(delta, time);
-    drawGameplay(time);
-  } else {
-    drawGameplay(time);
   }
 
   requestAnimationFrame(animate);
