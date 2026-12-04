@@ -606,3 +606,60 @@ kbd { border: 1px solid #75688e; border-radius: 4px; padding: 1px 5px; color: va
   .game-over-card { padding: 18px 16px 20px; }
   .modal-icon { width: 44px; height: 44px; }
 }
+
+.map-legend {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  margin: 10px 0 2px;
+  color: #9e94b9;
+  font-size: 0.48rem;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+}
+.legend-dot {
+  width: 8px;
+  height: 8px;
+  display: inline-block;
+  margin-right: 5px;
+  border-radius: 50%;
+}
+.unlocked-dot { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+.completed-dot { background: var(--yellow); box-shadow: 0 0 8px var(--yellow); }
+.locked-dot { background: #716884; }
+
+.level-grid button.level-card { position: relative; overflow: hidden; }
+.level-card.unlocked { border-color: rgba(53,242,255,0.38); background: rgba(53,242,255,0.07); }
+.level-card.completed {
+  border-color: rgba(255,230,109,0.48);
+  background: linear-gradient(145deg, rgba(255,230,109,0.09), rgba(53,242,255,0.04));
+}
+.level-card.completed strong { color: var(--yellow); text-shadow: 0 0 10px rgba(255,230,109,0.48); }
+.level-card.completed .level-status {
+  position: absolute;
+  right: 7px;
+  top: 5px;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--yellow);
+  border-radius: 50%;
+  color: var(--yellow);
+  font-size: 0.58rem;
+}
+.level-card.locked { opacity: 0.58; }
+.level-card.locked .level-status { color: #716884; font-size: 0.7rem; }
+.level-card.current::after {
+  content: "";
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  bottom: 4px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--pink);
+  box-shadow: 0 0 8px var(--pink);
+}
+.level-card.unlocked:hover,
+.level-card.completed:hover { transform: translateY(-2px); border-color: var(--cyan); box-shadow: 0 8px 18px rgba(53,242,255,0.12); }
