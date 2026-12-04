@@ -34,6 +34,18 @@ const GAME_CONFIG = Object.freeze({
   targetHeight: 540
 });
 
+const DIFFICULTY_CURVE = Object.freeze(
+  Array.from({ length: 15 }, (_, index) => ({
+    ballSpeed: 182 + index * 9,
+    paddleWidth: Math.max(58, 124 - index * 5),
+    gravity: 410 + index * 16,
+    platformSpeedScale: 0.78 + index * 0.025,
+    platformRangeScale: 0.86 + index * 0.012,
+    speedRamp: index >= 3 ? Math.min(10 + index - 3, 20) : 0,
+    hazardInterval: Math.max(580, 2200 - index * 110)
+  }))
+);
+
 const LEVELS = Object.freeze([
   {
     name: "Two-Step Signal",
@@ -267,10 +279,6 @@ const LEVELS = Object.freeze([
       { x: 790, y: 180, radius: 18, active: true }
     ],
     hazards: [{ x: 120, y: 300, width: 720, height: 8, direction: 1, timed: true, interval: 900, phase: 250, laser: true }],
-    magneticFields: [
-      { x: 300, y: 255, radius: 150, force: 290, mode: "attract" },
-      { x: 660, y: 255, radius: 150, force: 330, mode: "repel" }
-    ],
     speedRamp: 13
   },
   {
@@ -449,6 +457,22 @@ const levelStartTransition = document.getElementById("levelStartTransition");
 const levelStartNumber = document.getElementById("levelStartNumber");
 const levelStartTitle = document.getElementById("levelStartTitle");
 const levelStartObjective = document.getElementById("levelStartObjective");
+const pauseButton = document.getElementById("pauseButton");
+const pauseModal = document.getElementById("pauseModal");
+const resumeButton = document.getElementById("resumeButton");
+const pauseRestartButton = document.getElementById("pauseRestartButton");
+const levelMapModal = document.getElementById("levelMapModal");
+const levelGrid = document.getElementById("levelGrid");
+const levelMapButton = document.getElementById("levelMapButton");
+const closeLevelMap = document.getElementById("closeLevelMap");
+const bestScoreValue = document.getElementById("bestScoreValue");
+const victoryModal = document.getElementById("victoryModal");
+const victoryScore = document.getElementById("victoryScore");
+const victoryRestartButton = document.getElementById("victoryRestartButton");
+const musicToggle = document.getElementById("musicToggle");
+const musicLabel = document.getElementById("musicLabel");
+const touchLeft = document.getElementById("touchLeft");
+const touchRight = document.getElementById("touchRight");
 
 const objectiveLabel = document.getElementById("objectiveLabel");
 const targetProgressFill = document.getElementById("targetProgressFill");
@@ -1337,7 +1361,7 @@ function closeGuideModal() {
 }
 
 function loadLevel(levelIndex = 0) {
-  const level = LEVELS[levelIndex];
+  const level = getBalancedLevel(levelIndex);
   gameplay.currentLevel = levelIndex;
   gameplay.levelData = level;
   gameplay.paddleWidth = level.paddleWidth;
@@ -1506,17 +1530,22 @@ function startSelectedLevel(index) {
   if (!Number.isInteger(index) || index < 0 || index >= LEVELS.length) return;
   if (index > gameplay.unlockedLevel) return;
 
+  window.clearTimeout(window.__levelTransitionTimer);
   levelMapModal.hidden = true;
+  levelStartTransition.hidden = true;
   openingScreen.classList.add("hidden");
   guideModal.hidden = true;
   pauseModal.hidden = true;
+  levelCompleteModal.hidden = true;
+  gameOverModal.hidden = true;
+  victoryModal.hidden = true;
 
   gameplay.started = true;
   gameplay.paused = false;
   gameplay.gameOver = false;
   gameplay.levelComplete = false;
+  gameplay.lives = 3;
   gameplay.keys.clear();
-
   gameHud.hidden = false;
   restartButton.hidden = false;
   pauseButton.textContent = "Ⅱ";
@@ -1558,12 +1587,15 @@ function transitionToLevel(levelIndex) {
     gameplay.paused = false;
     gameplay.gameOver = false;
     gameplay.levelComplete = false;
+    gameplay.lives = 3;
+    gameplay.keys.clear();
     gameHud.hidden = false;
     restartButton.hidden = false;
     loadLevel(levelIndex);
     statusText.textContent = "GAME ACTIVE";
     ensureAudioContext();
     playTone(620, 0.12);
+    if (gameplay.musicEnabled) startMusicLoop();
   }, 1250);
 }
 
@@ -1739,4 +1771,65 @@ function applyRotatingField(delta, time) {
   const spin = Math.sin(time * 0.0012) * 180 * delta;
   gameplay.ballVX += (-dy / distance) * spin;
   gameplay.ballVY += (dx / distance) * spin;
+}
+
+function applyBalancedDifficulty(levelIndex) {
+  const level = LEVELS[levelIndex];
+  const curve = DIFFICULTY_CURVE[levelIndex];
+
+  const startAtLevel = Math.max(1, levelIndex + 1);
+  level.paddleWidth = Math.round((level.paddleWidth + curve.paddleWidth) * 0.5);
+  level.ballSpeed = Math.round((level.ballSpeed + curve.ballSpeed) * 0.5);
+  level.gravity = Math.round((level.gravity + curve.gravity) * 0.5);
+  level.speedRamp = curve.speedRamp || level.speedRamp || 0;
+
+  level.platforms = level.platforms.map((platform) => {
+    const balanced = { ...platform };
+    balanced.speed = (balanced.speed || 0.0012) * curve.platformSpeedScale;
+    if (balanced.range) balanced.range = Math.round(balanced.range * curve.platformRangeScale);
+    if (balanced.rangeY) balanced.rangeY = Math.round(balanced.rangeY * (0.92 + levelIndex * 0.006));
+    return balanced;
+  });
+
+  level.hazards = level.hazards.map((hazard) => {
+    const balanced = { ...hazard };
+    if (balanced.timed) {
+      balanced.interval = Math.max(700, Math.min(balanced.interval || curve.hazardInterval, curve.hazardInterval));
+    }
+    return balanced;
+  });
+
+  level.difficultyTier = startAtLevel <= 3 ? "NEON BASICS" : startAtLevel <= 6 ? "MOMENTUM" : startAtLevel <= 9 ? "OBSTACLE" : startAtLevel <= 12 ? "PRECISION" : "MASTER ARCADE";
+  return level;
+}
+
+function getBalancedLevel(levelIndex) {
+  const base = LEVELS[levelIndex];
+  const curve = DIFFICULTY_CURVE[levelIndex];
+  const level = {
+    ...base,
+    paddleWidth: Math.round((base.paddleWidth + curve.paddleWidth) * 0.5),
+    ballSpeed: Math.round((base.ballSpeed + curve.ballSpeed) * 0.5),
+    gravity: Math.round((base.gravity + curve.gravity) * 0.5),
+    speedRamp: curve.speedRamp || base.speedRamp || 0,
+    platforms: base.platforms.map((platform) => {
+      const balanced = { ...platform };
+      balanced.speed = (balanced.speed || 0.0012) * curve.platformSpeedScale;
+      if (balanced.range) balanced.range = Math.round(balanced.range * curve.platformRangeScale);
+      if (balanced.rangeY) balanced.rangeY = Math.round(balanced.rangeY * (0.92 + levelIndex * 0.006));
+      return balanced;
+    }),
+    obstacles: base.obstacles.map((obstacle) => ({ ...obstacle })),
+    targets: base.targets.map((target) => ({ ...target })),
+    hazards: base.hazards.map((hazard) => {
+      const balanced = { ...hazard };
+      if (balanced.timed) {
+        balanced.interval = Math.max(700, Math.min(balanced.interval || curve.hazardInterval, curve.hazardInterval));
+      }
+      return balanced;
+    }),
+    magneticFields: (base.magneticFields || []).map((field) => ({ ...field }))
+  };
+  level.difficultyTier = levelIndex <= 2 ? "NEON BASICS" : levelIndex <= 5 ? "MOMENTUM" : levelIndex <= 8 ? "OBSTACLE" : levelIndex <= 11 ? "PRECISION" : "MASTER ARCADE";
+  return level;
 }
