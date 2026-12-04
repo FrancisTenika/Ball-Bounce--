@@ -443,9 +443,13 @@ const objectiveValue = document.getElementById("objectiveValue");
 const levelCompleteModal = document.getElementById("levelCompleteModal");
 const completeLevelValue = document.getElementById("completeLevelValue");
 const nextLevelButton = document.getElementById("nextLevelButton");
-const victoryModal = document.getElementById("victoryModal");
-const victoryScore = document.getElementById("victoryScore");
-const victoryRestartButton = document.getElementById("victoryRestartButton");
+const completedLevelName = document.getElementById("completedLevelName");
+const completedLevelScore = document.getElementById("completedLevelScore");
+const levelStartTransition = document.getElementById("levelStartTransition");
+const levelStartNumber = document.getElementById("levelStartNumber");
+const levelStartTitle = document.getElementById("levelStartTitle");
+const levelStartObjective = document.getElementById("levelStartObjective");
+
 const objectiveLabel = document.getElementById("objectiveLabel");
 const targetProgressFill = document.getElementById("targetProgressFill");
 const targetProgressText = document.getElementById("targetProgressText");
@@ -453,18 +457,6 @@ const targetProgress = document.querySelector(".target-progress");
 const levelProgressText = document.getElementById("levelProgressText");
 const levelProgressFill = document.getElementById("levelProgressFill");
 const hudFeedback = document.getElementById("hudFeedback");
-const musicToggle = document.getElementById("musicToggle");
-const musicLabel = document.getElementById("musicLabel");
-const pauseButton = document.getElementById("pauseButton");
-const pauseModal = document.getElementById("pauseModal");
-const pauseRestartButton = document.getElementById("pauseRestartButton");
-const levelMapButton = document.getElementById("levelMapButton");
-const levelMapModal = document.getElementById("levelMapModal");
-const closeLevelMap = document.getElementById("closeLevelMap");
-const levelGrid = document.getElementById("levelGrid");
-const bestScoreValue = document.getElementById("bestScoreValue");
-const touchLeft = document.getElementById("touchLeft");
-const touchRight = document.getElementById("touchRight");
 
 const openingParticles = [];
 const gameplay = {
@@ -817,6 +809,8 @@ function completeLevel() {
   }
 
   completeLevelValue.textContent = String(gameplay.currentLevel + 2).padStart(2, "0");
+  if (completedLevelName) completedLevelName.textContent = `LEVEL ${String(gameplay.currentLevel + 1).padStart(2, "0")} // ${LEVELS[gameplay.currentLevel].name.toUpperCase()}`;
+  if (completedLevelScore) completedLevelScore.textContent = String(gameplay.score).padStart(4, "0");
   nextLevelButton.querySelector("span").textContent = "NEXT LEVEL";
   window.setTimeout(() => {
     levelCompleteModal.hidden = false;
@@ -1308,7 +1302,7 @@ function drawGameplay(time) {
     context.save();
     context.shadowColor = ball.color;
     context.shadowBlur = 30;
-    const extraGradient = context.createRadialGradient(ball.x - 4, ball.y - 5,                                 2, ball.x, ball.y, ball.radius);
+    const extraGradient = context.createRadialGradient(ball.x - 4, ball.y - 5, 2, ball.x, ball.y, ball.radius);
     extraGradient.addColorStop(0, "#ffffff");
     extraGradient.addColorStop(0.35, ball.color);
     extraGradient.addColorStop(1, visual.colors[2]);
@@ -1535,6 +1529,44 @@ function startSelectedLevel(index) {
   if (gameplay.musicEnabled) startMusicLoop();
 }
 
+function transitionToLevel(levelIndex) {
+  if (!Number.isInteger(levelIndex) || levelIndex < 0 || levelIndex >= LEVELS.length) return;
+  if (levelIndex > gameplay.unlockedLevel) return;
+
+  levelCompleteModal.hidden = true;
+  gameOverModal.hidden = true;
+  victoryModal.hidden = true;
+  pauseModal.hidden = true;
+  levelMapModal.hidden = true;
+  openingScreen.classList.add("hidden");
+  gameplay.started = false;
+  gameplay.paused = true;
+  gameplay.keys.clear();
+
+  const level = LEVELS[levelIndex];
+  if (levelStartTransition) {
+    levelStartNumber.textContent = String(levelIndex + 1).padStart(2, "0");
+    levelStartTitle.textContent = level.name.toUpperCase();
+    levelStartObjective.textContent = level.objective.toUpperCase();
+    levelStartTransition.hidden = false;
+  }
+
+  window.clearTimeout(window.__levelTransitionTimer);
+  window.__levelTransitionTimer = window.setTimeout(() => {
+    if (levelStartTransition) levelStartTransition.hidden = true;
+    gameplay.started = true;
+    gameplay.paused = false;
+    gameplay.gameOver = false;
+    gameplay.levelComplete = false;
+    gameHud.hidden = false;
+    restartButton.hidden = false;
+    loadLevel(levelIndex);
+    statusText.textContent = "GAME ACTIVE";
+    ensureAudioContext();
+    playTone(620, 0.12);
+  }, 1250);
+}
+
 function openLevelMap() {
   if (!levelMapModal) return;
   renderLevelMap();
@@ -1582,20 +1614,10 @@ restartGameButton?.addEventListener("click", restartGame);
 victoryRestartButton?.addEventListener("click", restartGame);
 
 nextLevelButton?.addEventListener("click", () => {
-  if (gameplay.currentLevel >= LEVELS.length - 1) {
-    levelCompleteModal.hidden = true;
-    loadLevel(gameplay.unlockedLevel);
-  } else {
-    const nextIndex = gameplay.currentLevel + 1;
-    if (nextIndex > gameplay.unlockedLevel) return;
-    levelCompleteModal.hidden = true;
-    gameplay.paused = false;
-    pauseModal.hidden = true;
-    pauseButton.textContent = "Ⅱ";
-    gameplay.started = true;
-    loadLevel(nextIndex);
-  }
-  statusText.textContent = "GAME ACTIVE";
+  const nextIndex = gameplay.currentLevel + 1;
+  if (nextIndex >= LEVELS.length) return;
+  if (nextIndex > gameplay.unlockedLevel) return;
+  transitionToLevel(nextIndex);
 });
 
 guideButton?.addEventListener("click", () => {

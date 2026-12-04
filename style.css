@@ -663,3 +663,88 @@ kbd { border: 1px solid #75688e; border-radius: 4px; padding: 1px 5px; color: va
 }
 .level-card.unlocked:hover,
 .level-card.completed:hover { transform: translateY(-2px); border-color: var(--cyan); box-shadow: 0 8px 18px rgba(53,242,255,0.12); }
+
+.state-level-name {
+  margin: 0 0 12px;
+  color: var(--cyan);
+  font-size: 0.58rem;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+}
+.completion-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+.completion-stats div {
+  min-height: 54px;
+  display: grid;
+  place-content: center;
+  gap: 4px;
+  border: 1px solid rgba(169,154,197,0.16);
+  border-radius: 8px;
+  background: rgba(255,255,255,0.025);
+}
+.completion-stats span { color: #9e94b9; font-size: 0.48rem; letter-spacing: 0.14em; }
+.completion-stats strong { color: var(--yellow); font-size: 0.7rem; }
+
+.level-transition {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(circle at center, rgba(53,242,255,0.12), transparent 28%),
+    rgba(5, 2, 20, 0.92);
+  backdrop-filter: blur(9px);
+  animation: transitionFade 1.25s ease both;
+}
+.level-transition[hidden] { display: none; }
+.level-transition-card {
+  width: min(520px, 86%);
+  text-align: center;
+  animation: transitionCard 1.25s cubic-bezier(.2,.75,.25,1) both;
+}
+.level-transition-card strong {
+  display: block;
+  color: var(--pink);
+  font-size: clamp(3.5rem, 10vw, 7rem);
+  line-height: 0.9;
+  text-shadow: 0 0 30px rgba(255,79,216,0.58);
+}
+.level-transition-card h2 {
+  margin: 10px 0 8px;
+  color: #fff;
+  font-size: clamp(1.2rem, 4vw, 2.4rem);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.level-transition-card p:last-of-type {
+  margin: 0;
+  color: var(--cyan);
+  font-size: 0.62rem;
+  font-weight: 900;
+  letter-spacing: 0.13em;
+}
+.level-transition-line {
+  width: 260px;
+  max-width: 70%;
+  height: 3px;
+  margin: 18px auto 0;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(169,154,197,0.16);
+}
+.level-transition-line span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--cyan), var(--pink), var(--yellow));
+  transform-origin: left;
+  animation: transitionProgress 1.15s ease both;
+}
+@keyframes transitionFade { 0% { opacity: 0; } 12%, 78% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes transitionCard { 0% { opacity: 0; transform: scale(.88) translateY(14px); } 18%, 72% { opacity: 1; transform: scale(1) translateY(0); } 100% { opacity: 0; transform: scale(1.04) translateY(-8px); } }
+@keyframes transitionProgress { from { transform: scaleX(0); } to { transform: scaleX(1); } }

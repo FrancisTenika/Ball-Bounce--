@@ -126,7 +126,12 @@
           <div class="modal-icon" aria-hidden="true">✓</div>
           <p class="eyebrow">LEVEL SECURED</p>
           <h2 id="levelCompleteTitle">COMPLETE</h2>
+          <p id="completedLevelName" class="state-level-name">LEVEL 01 // TWO-STEP SIGNAL</p>
           <p class="game-over-score">NEXT STAGE <strong id="completeLevelValue">02</strong></p>
+          <div class="completion-stats">
+            <div><span>SCORE</span><strong id="completedLevelScore">0000</strong></div>
+            <div><span>STATUS</span><strong>NEXT UNLOCKED</strong></div>
+          </div>
           <button id="nextLevelButton" class="start-button" type="button"><span>NEXT LEVEL</span><b aria-hidden="true">›</b></button>
         </div>
       </div>
@@ -175,6 +180,16 @@
       </div>
 
       <div class="scanlines" aria-hidden="true"></div>
+
+      <div id="levelStartTransition" class="level-transition" role="dialog" aria-modal="true" aria-labelledby="levelStartTitle" hidden>
+        <div class="level-transition-card">
+          <p id="levelStartEyebrow" class="eyebrow">NEXT STAGE</p>
+          <strong id="levelStartNumber">02</strong>
+          <h2 id="levelStartTitle">TWIN PULSE</h2>
+          <p id="levelStartObjective">ACTIVATE BOTH TARGETS</p>
+          <div class="level-transition-line"><span></span></div>
+        </div>
+      </div>
     </section>
 
     <footer class="status-bar">
