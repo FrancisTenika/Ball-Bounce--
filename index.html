@@ -78,10 +78,23 @@
       </div>
 
       <div id="gameHud" class="game-hud" aria-live="polite" hidden>
-        <div><span>SCORE</span><strong id="scoreValue">0000</strong></div>
-        <div class="hud-objective"><span id="objectiveLabel">OBJECTIVE</span><strong id="objectiveValue">HIT 1 TARGET</strong></div>
+        <div class="hud-score"><span>SCORE</span><strong id="scoreValue">0000</strong></div>
+        <div class="hud-objective">
+          <span id="objectiveLabel">LEVEL 01 OBJECTIVE</span>
+          <strong id="objectiveValue">ACTIVATE THE NEON TARGET</strong>
+          <div class="target-progress" role="progressbar" aria-label="Target progress" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0">
+            <div id="targetProgressFill" class="target-progress-fill"></div>
+          </div>
+          <small id="targetProgressText">0 / 1 TARGETS</small>
+        </div>
         <div class="hud-lives"><span>LIVES</span><strong id="livesValue">● ● ●</strong></div>
+        <div class="level-progress" aria-label="Level progress">
+          <span id="levelProgressText">LEVEL 01 / 15</span>
+          <div class="level-progress-track"><div id="levelProgressFill" class="level-progress-fill"></div></div>
+        </div>
       </div>
+
+      <div id="hudFeedback" class="hud-feedback" aria-live="assertive">COLLECTED</div>
 
       <button id="restartButton" class="restart-button" type="button" aria-label="Restart game" hidden>↻</button>
 

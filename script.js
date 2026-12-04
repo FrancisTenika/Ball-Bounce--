@@ -446,6 +446,13 @@ const nextLevelButton = document.getElementById("nextLevelButton");
 const victoryModal = document.getElementById("victoryModal");
 const victoryScore = document.getElementById("victoryScore");
 const victoryRestartButton = document.getElementById("victoryRestartButton");
+const objectiveLabel = document.getElementById("objectiveLabel");
+const targetProgressFill = document.getElementById("targetProgressFill");
+const targetProgressText = document.getElementById("targetProgressText");
+const targetProgress = document.querySelector(".target-progress");
+const levelProgressText = document.getElementById("levelProgressText");
+const levelProgressFill = document.getElementById("levelProgressFill");
+const hudFeedback = document.getElementById("hudFeedback");
 
 const openingParticles = [];
 const gameplay = {
@@ -483,6 +490,7 @@ try {
 
 let previousTime = 0;
 let audioContext = null;
+let feedbackTimer = 0;
 
 function resizeCanvas() {
   const rect = canvas.getBoundingClientRect();
@@ -686,13 +694,39 @@ function emitGlow(x, y, color = "#35f2ff") {
   }
 }
 
+function showHudFeedback(message, type = "") {
+  if (!hudFeedback) return;
+  window.clearTimeout(feedbackTimer);
+  hudFeedback.textContent = message;
+  hudFeedback.className = `hud-feedback visible ${type}`.trim();
+  feedbackTimer = window.setTimeout(() => {
+    hudFeedback.className = "hud-feedback";
+  }, 1100);
+}
+
 function updateHud() {
   scoreValue.textContent = String(gameplay.score).padStart(4, "0");
   livesValue.textContent = Array.from({ length: 3 }, (_, index) => index < gameplay.lives ? "●" : "○").join("  ");
+
+  const total = gameplay.targets.length;
+  const collected = gameplay.targets.filter((target) => !target.active).length;
+  const remaining = total - collected;
+  const progress = total > 0 ? collected / total : 0;
+
   if (objectiveValue) {
-    const remaining = gameplay.targets.filter((target) => target.active).length;
-    objectiveValue.textContent = remaining > 0 ? `${remaining} TARGET${remaining === 1 ? "" : "S"} LEFT` : "COMPLETE";
+    objectiveValue.textContent = remaining > 0
+      ? `${remaining} TARGET${remaining === 1 ? "" : "S"} LEFT`
+      : "OBJECTIVE COMPLETE";
   }
+  if (objectiveLabel) objectiveLabel.textContent = `LEVEL ${String(gameplay.currentLevel + 1).padStart(2, "0")} OBJECTIVE`;
+  if (targetProgressFill) targetProgressFill.style.width = `${progress * 100}%`;
+  if (targetProgressText) targetProgressText.textContent = `${collected} / ${total} TARGET${total === 1 ? "" : "S"}`;
+  if (targetProgress) {
+    targetProgress.setAttribute("aria-valuemax", String(total));
+    targetProgress.setAttribute("aria-valuenow", String(collected));
+  }
+  if (levelProgressText) levelProgressText.textContent = `LEVEL ${String(gameplay.currentLevel + 1).padStart(2, "0")} / ${GAME_CONFIG.totalLevels}`;
+  if (levelProgressFill) levelProgressFill.style.width = `${((gameplay.currentLevel + 1) / GAME_CONFIG.totalLevels) * 100}%`;
 }
 
 function completeLevel() {
@@ -701,12 +735,15 @@ function completeLevel() {
   gameplay.started = false;
   gameplay.score += 500;
   updateHud();
+  showHudFeedback("LEVEL COMPLETE // +500", "success");
 
   if (gameplay.currentLevel === LEVELS.length - 1) {
     gameplay.unlockedLevel = 14;
     try { localStorage.setItem("ballBounceUnlocked", "14"); } catch (_error) {}
-    victoryScore.textContent = String(gameplay.score).padStart(4, "0");
-    victoryModal.hidden = false;
+    window.setTimeout(() => {
+      victoryScore.textContent = String(gameplay.score).padStart(4, "0");
+      victoryModal.hidden = false;
+    }, 420);
     levelCompleteModal.hidden = true;
     restartButton.hidden = true;
     statusText.textContent = "VICTORY // NEON MASTER";
@@ -719,11 +756,11 @@ function completeLevel() {
     try { localStorage.setItem("ballBounceUnlocked", String(gameplay.unlockedLevel)); } catch (_error) {}
   }
 
-  completeLevelValue.textContent = gameplay.currentLevel < 14
-    ? String(gameplay.currentLevel + 2).padStart(2, "0")
-    : "FINAL";
-  nextLevelButton.querySelector("span").textContent = gameplay.currentLevel < 14 ? "NEXT LEVEL" : "LEVEL SELECT";
-  levelCompleteModal.hidden = false;
+  completeLevelValue.textContent = String(gameplay.currentLevel + 2).padStart(2, "0");
+  nextLevelButton.querySelector("span").textContent = "NEXT LEVEL";
+  window.setTimeout(() => {
+    levelCompleteModal.hidden = false;
+  }, 430);
   restartButton.hidden = true;
   statusText.textContent = `LEVEL ${String(gameplay.currentLevel + 1).padStart(2, "0")} COMPLETE`;
   playTone(760, 0.18);
@@ -735,6 +772,7 @@ function hitTarget(target) {
   gameplay.score += 250;
   emitGlow(target.x, target.y, "#ffe66d");
   playTone(680, 0.12);
+  showHudFeedback("TARGET COLLECTED // +250", "success");
   updateHud();
   if (gameplay.targets.every((item) => !item.active)) completeLevel();
 }
@@ -810,6 +848,7 @@ function loseLife() {
   updateHud();
   emitGlow(gameplay.ballX, 520, "#ff355e");
   playTone(130, 0.24);
+  showHudFeedback(gameplay.lives > 0 ? `LIFE LOST // ${gameplay.lives} LEFT` : "NO LIVES LEFT", "danger");
 
   if (gameplay.lives <= 0) {
     gameplay.gameOver = true;
@@ -872,8 +911,7 @@ function updateGameplay(delta, time) {
     gameplay.ballVX = Math.max(-390, Math.min(390, gameplay.ballVX));
     gameplay.score += 25;
     updateHud();
-    emitGlow(gameplay.ballX, paddleY, "#35f2ff");
-    playTone(520 + Math.abs(offset) * 180);
+    showHudFeedback("PADDLE BOUNCE // +25");
   }
 
   for (const platform of gameplay.platforms) {
@@ -893,6 +931,7 @@ function updateGameplay(delta, time) {
       gameplay.ballVY = -Math.max(330, Math.abs(gameplay.ballVY) * 0.88);
       gameplay.score += 10;
       updateHud();
+      showHudFeedback("PLATFORM HIT // +10");
       emitGlow(gameplay.ballX, platformY, "#ffe66d");
       playTone(470);
     }
@@ -1260,7 +1299,7 @@ function loadLevel(levelIndex = 0) {
 
 function restartGame() {
   gameplay.started = true;
-  gameplay.gameOver = false;
+   gameplay.gameOver = false;
   gameplay.score = 0;
   gameplay.lives = 3;
   gameplay.keys.clear();
@@ -1305,7 +1344,7 @@ function initializeGame() {
   statusText.textContent = "SYSTEM READY";
   gameplay.levelData = LEVELS[0];
   createOpeningParticles();
-  resizeCanvas();
+   resizeCanvas();
   updateHud();
   requestAnimationFrame(animate);
 }
