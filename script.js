@@ -496,8 +496,10 @@ const gameplay = {
   ballY: 210,
   ballVX: 175,
   ballVY: 210,
-  radius: 18,
+  radius: 22,
   particles: [],
+  scorePopups: [],
+  impactRings: [],
   ballTrail: [],
   auroraPhase: Math.random() * Math.PI * 2,
   score: 0,
@@ -783,12 +785,29 @@ function drawOpeningBall(time) {
   context.arc(0, 0, 52, 0, Math.PI * 2);
   context.fill();
 
-  context.globalAlpha = 0.24;
-  context.fillStyle = "#35f2ff";
+  context.lineWidth = 3;
+  context.strokeStyle = "#ffffff";
+  context.globalAlpha = 0.92;
   context.beginPath();
-  context.ellipse(0, 78, 34, 7, 0, 0, Math.PI * 2);
+  context.arc(0, 0, 53, 0, Math.PI * 2);
+  context.stroke();
+
+  context.globalAlpha = 0.9;
+  context.fillStyle = "#ffffff";
+  context.beginPath();
+  context.arc(-18.3, -18.8, 4.5, 0, Math.PI * 2);
   context.fill();
   context.restore();
+}
+
+function addScorePopup(text, x, y, color = "#ffe66d") {
+  gameplay.scorePopups.push({ text, x, y, life: 1, color });
+  if (gameplay.scorePopups.length > 12) gameplay.scorePopups.shift();
+}
+
+function addImpactRing(x, y, color = "#35f2ff", size = 20) {
+  gameplay.impactRings.push({ x, y, color, size, life: 1 });
+  if (gameplay.impactRings.length > 10) gameplay.impactRings.shift();
 }
 
 function emitGlow(x, y, color = "#35f2ff") {
@@ -887,7 +906,8 @@ function hitTarget(target) {
   target.active = false;
   gameplay.score += 250;
   emitGlow(target.x, target.y, "#ffe66d");
-  playTone(680, 0.12);
+  addImpactRing(target.x, target.y, "#ffe66d", 34);
+  addScorePopup("+250 TARGET", target.x, target.y - 28, "#ffe66d");
   showHudFeedback("TARGET COLLECTED // +250", "success");
   updateHud();
   if (gameplay.targets.every((item) => !item.active)) completeLevel();
@@ -964,6 +984,8 @@ function loseLife() {
   gameplay.score = Math.max(0, gameplay.score - 50);
   updateHud();
   emitGlow(gameplay.ballX, 520, "#ff355e");
+  addImpactRing(gameplay.ballX, 520, "#ff355e", 42);
+  addScorePopup("-50 LIFE LOST", gameplay.ballX, 470, "#ff7591");
   playTone(130, 0.24);
   showHudFeedback(gameplay.lives > 0 ? `LIFE LOST // ${gameplay.lives} LEFT` : "NO LIVES LEFT", "danger");
 
@@ -995,7 +1017,7 @@ function updateGameplay(delta, time) {
 
 function updateGameplayStep(delta, time) {
   const level = gameplay.levelData;
-  if (!level || gameplay.gameOver) return;
+  const visual = LEVEL_VISUALS[gameplay.currentLevel] || LEVEL_VISUALS[0];
 
   if (gameplay.keys.has("ArrowLeft") || gameplay.keys.has("a")) gameplay.paddleX -= 470 * delta;
   if (gameplay.keys.has("ArrowRight") || gameplay.keys.has("d")) gameplay.paddleX += 470 * delta;
@@ -1021,17 +1043,26 @@ function updateGameplayStep(delta, time) {
   if (gameplay.ballX - gameplay.radius < 0) {
     gameplay.ballX = gameplay.radius;
     gameplay.ballVX = Math.abs(gameplay.ballVX);
+    emitGlow(gameplay.ballX, gameplay.ballY, "#35f2ff");
+    addImpactRing(gameplay.ballX, gameplay.ballY, "#35f2ff", 18);
     playTone(310);
   }
   if (gameplay.ballX + gameplay.radius > GAME_CONFIG.targetWidth) {
     gameplay.ballX = GAME_CONFIG.targetWidth - gameplay.radius;
     gameplay.ballVX = -Math.abs(gameplay.ballVX);
+    emitGlow(gameplay.ballX, gameplay.ballY, "#35f2ff");
+    addImpactRing(gameplay.ballX, gameplay.ballY, "#35f2ff", 18);
     playTone(310);
   }
   if (gameplay.ballY - gameplay.radius < 0) {
     gameplay.ballY = gameplay.radius;
     gameplay.ballVY = Math.abs(gameplay.ballVY);
+    emitGlow(gameplay.ballX, gameplay.ballY, "#ffe66d");
+    addImpactRing(gameplay.ballX, gameplay.ballY, "#ffe66d", 18);
     playTone(410);
+  }
+  if (gameplay.ballY - gameplay.radius > GAME_CONFIG.targetHeight) {
+    loseLife();
   }
 
   const paddleY = 480;
@@ -1046,7 +1077,9 @@ function updateGameplayStep(delta, time) {
     gameplay.ballVX = Math.max(-390, Math.min(390, gameplay.ballVX));
     gameplay.score += 25;
     updateHud();
-    showHudFeedback("PADDLE BOUNCE // +25");
+    emitGlow(gameplay.ballX, paddleY, "#35f2ff");
+    addImpactRing(gameplay.ballX, paddleY, "#35f2ff", 28);
+    addScorePopup("+25", gameplay.ballX, paddleY - 24, "#35f2ff");
   }
 
   for (const platform of gameplay.platforms) {
@@ -1066,11 +1099,33 @@ function updateGameplayStep(delta, time) {
       gameplay.ballVY = -Math.max(330, Math.abs(gameplay.ballVY) * 0.88);
       gameplay.score += 10;
       updateHud();
+      addImpactRing(gameplay.ballX, platformY, "#ffe66d", 24);
+      addScorePopup("+10", gameplay.ballX, platformY - 22, "#ffe66d");
       showHudFeedback("PLATFORM HIT // +10");
       emitGlow(gameplay.ballX, platformY, "#ffe66d");
       playTone(470);
     }
   }
+
+  for (const particle of gameplay.particles) {
+    particle.x += particle.vx * delta;
+    particle.y += particle.vy * delta;
+    particle.vy += 90 * delta;
+    particle.life -= 1.8 * delta;
+  }
+  gameplay.particles = gameplay.particles.filter((particle) => particle.life > 0);
+
+  for (const popup of gameplay.scorePopups) {
+    popup.y -= 36 * delta;
+    popup.life -= 1.15 * delta;
+  }
+  gameplay.scorePopups = gameplay.scorePopups.filter((popup) => popup.life > 0);
+
+  for (const ring of gameplay.impactRings) {
+    ring.size += 95 * delta;
+    ring.life -= 2 * delta;
+  }
+  gameplay.impactRings = gameplay.impactRings.filter((ring) => ring.life > 0);
 
   context.save();
   context.globalCompositeOperation = "lighter";
@@ -1088,8 +1143,9 @@ function updateGameplayStep(delta, time) {
   context.restore();
 
   context.save();
+  context.globalCompositeOperation = "source-over";
   context.shadowColor = visual.colors[1];
-  context.shadowBlur = 34;
+  context.shadowBlur = 42;
   const gradient = context.createRadialGradient(gameplay.ballX - 7, gameplay.ballY - 9, 2, gameplay.ballX, gameplay.ballY, gameplay.radius + 4);
   gradient.addColorStop(0, "#ffffff");
   gradient.addColorStop(0.18, visual.accent);
@@ -1129,23 +1185,212 @@ function updateGameplayStep(delta, time) {
     context.fill();
     context.restore();
   }
+
+  context.save();
+  for (const ring of gameplay.impactRings) {
+    context.globalAlpha = Math.max(0, ring.life);
+    context.strokeStyle = ring.color;
+    context.shadowColor = ring.color;
+    context.shadowBlur = 18;
+    context.lineWidth = 3;
+    context.beginPath();
+    context.arc(ring.x, ring.y, ring.size, 0, Math.PI * 2);
+    context.stroke();
+  }
+  context.restore();
+
+  context.save();
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.font = "900 16px Trebuchet MS, Arial, sans-serif";
+  for (const popup of gameplay.scorePopups) {
+    context.globalAlpha = Math.max(0, popup.life);
+    context.fillStyle = popup.color;
+    context.shadowColor = popup.color;
+    context.shadowBlur = 16;
+    context.fillText(popup.text, popup.x, popup.y);
+  }
+  context.restore();
 }
 
-function animate(time) {
-  const delta = Math.min((time - previousTime) / 1000 || 0, 0.033);
-  previousTime = time;
-  drawBackground(time);
+function drawPlatforms(time) {
+  const visual = LEVEL_VISUALS[gameplay.currentLevel] || LEVEL_VISUALS[0];
+  for (const platform of gameplay.platforms) {
+    if (!platformIsVisible(platform, time)) continue;
+    const x = movingPlatformX(platform, time);
+    const y = movingPlatformY(platform, time);
 
-  if (!gameplay.started && !gameplay.gameOver && !gameplay.levelComplete) {
-    drawOpeningBall(time);
-  } else if (gameplay.started && !gameplay.paused) {
-    updateGameplay(delta, time);
-    drawGameplay(time);
-  } else {
-    drawGameplay(time);
+    context.save();
+    context.globalCompositeOperation = "lighter";
+    context.globalAlpha = 0.22;
+    context.shadowColor = visual.colors[1];
+    context.shadowBlur = 30;
+    context.fillStyle = visual.colors[1];
+    context.beginPath();
+    context.roundRect(x - 4, y - 4, platform.width + 8, platform.height + 8, 8);
+    context.fill();
+    context.restore();
+
+    context.save();
+    context.shadowColor = visual.colors[1];
+    context.shadowBlur = 18;
+    const gradient = context.createLinearGradient(x, y, x + platform.width, y);
+    gradient.addColorStop(0, visual.colors[0]);
+    gradient.addColorStop(0.5, "#ffffff");
+    gradient.addColorStop(1, visual.colors[2]);
+    context.fillStyle = gradient;
+    context.beginPath();
+    context.roundRect(x, y, platform.width, platform.height, 5);
+    context.fill();
+    context.restore();
+  }
+}
+
+function drawLevelObjects(time) {
+  const visual = LEVEL_VISUALS[gameplay.currentLevel] || LEVEL_VISUALS[0];
+
+  for (const obstacle of gameplay.obstacles) {
+    const x = movingObstacleX(obstacle, time);
+    context.save();
+    context.translate(x + obstacle.width / 2, obstacle.y + obstacle.height / 2);
+    context.rotate(time * 0.001);
+    context.fillStyle = "rgba(255,53,94,0.24)";
+    context.strokeStyle = "#ff355e";
+    context.shadowColor = "#ff355e";
+    context.shadowBlur = 18;
+    context.lineWidth = 3;
+    context.beginPath();
+    if (obstacle.shape === "diamond") {
+      context.moveTo(0, -obstacle.height / 2);
+      context.lineTo(obstacle.width / 2, 0);
+      context.lineTo(0, obstacle.height / 2);
+      context.lineTo(-obstacle.width / 2, 0);
+      context.closePath();
+    } else {
+      context.rect(-obstacle.width / 2, -obstacle.height / 2, obstacle.width, obstacle.height);
+    }
+    context.fill();
+    context.stroke();
+    context.restore();
   }
 
-  requestAnimationFrame(animate);
+  for (const hazard of gameplay.hazards) {
+    if (!isHazardActive(hazard, time)) continue;
+    const y = getHazardY(hazard, time);
+    context.save();
+    context.fillStyle = "#ff355e";
+    context.shadowColor = "#ff355e";
+    context.shadowBlur = 20;
+    context.fillRect(hazard.x, y, hazard.width, hazard.height);
+    context.restore();
+  }
+
+ 
+
+
+
+  for (const target of gameplay.targets) {
+    context.save();
+    context.translate(target.x, target.y);
+    context.rotate(time * 0.0015);
+    context.strokeStyle = target.active ? "#ffe66d" : "#35f2ff";
+    context.fillStyle = target.active ? "rgba(255,230,109,0.18)" : "rgba(53,242,255,0.08)";
+    context.shadowColor = context.strokeStyle;
+    context.shadowBlur = target.active ? 26 : 10;
+    context.lineWidth = target.active ? 5 : 2;
+    context.globalAlpha = target.active ? 1 : 0.38;
+    context.beginPath();
+    context.arc(0, 0, target.radius, 0, Math.PI * 2);
+    context.fill();
+    context.stroke();
+    context.beginPath();
+    context.moveTo(-target.radius - 7, 0);
+    context.lineTo(target.radius + 7, 0);
+    context.moveTo(0, -target.radius - 7);
+    context.lineTo(0, target.radius + 7);
+    context.stroke();
+    context.restore();
+  }
+}
+
+function drawGameplay(time) {
+  const visual = LEVEL_VISUALS[gameplay.currentLevel] || LEVEL_VISUALS[0];
+  const paddleY = 480;
+  drawPlatforms(time);
+  drawLevelObjects(time);
+
+  context.save();
+  context.shadowColor = visual.colors[0];
+  context.shadowBlur = 26;
+  const paddleGradient = context.createLinearGradient(gameplay.paddleX, paddleY, gameplay.paddleX + gameplay.paddleWidth, paddleY);
+  paddleGradient.addColorStop(0, visual.colors[0]);
+  paddleGradient.addColorStop(0.5, "#ffffff");
+  paddleGradient.addColorStop(1, visual.colors[2]);
+  context.fillStyle = paddleGradient;
+  context.beginPath();
+  context.roundRect(gameplay.paddleX, paddleY, gameplay.paddleWidth, 12, 6);
+  context.fill();
+  context.restore();
+
+  context.save();
+  context.globalCompositeOperation = "source-over";
+  context.shadowColor = visual.colors[1];
+  context.shadowBlur = 42;
+  const ballGradient = context.createRadialGradient(gameplay.ballX - 7, gameplay.ballY - 9, 2, gameplay.ballX, gameplay.ballY, gameplay.radius + 5);
+  ballGradient.addColorStop(0, "#ffffff");
+  ballGradient.addColorStop(0.18, visual.accent);
+  ballGradient.addColorStop(0.58, visual.colors[1]);
+  ballGradient.addColorStop(1, visual.colors[0]);
+  context.fillStyle = ballGradient;
+  context.beginPath();
+  context.arc(gameplay.ballX, gameplay.ballY, gameplay.radius, 0, Math.PI * 2);
+  context.fill();
+  context.lineWidth = 3;
+  context.strokeStyle = "#ffffff";
+  context.globalAlpha = 0.95;
+  context.beginPath();
+  context.arc(gameplay.ballX, gameplay.ballY, gameplay.radius + 1, 0, Math.PI * 2);
+  context.stroke();
+  context.fillStyle = "#ffffff";
+  context.beginPath();
+  context.arc(gameplay.ballX - gameplay.radius * 0.35, gameplay.ballY - gameplay.radius * 0.38, 4.5, 0, Math.PI * 2);
+  context.fill();
+  context.restore();
+
+  context.save();
+  for (const particle of gameplay.particles) {
+    context.globalAlpha = particle.life;
+    context.fillStyle = particle.color;
+    context.shadowColor = particle.color;
+    context.shadowBlur = 14;
+    context.beginPath();
+    context.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+    context.fill();
+  }
+  context.restore();
+
+  context.save();
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.font = "900 16px Trebuchet MS, Arial, sans-serif";
+  for (const ring of gameplay.impactRings) {
+    context.globalAlpha = ring.life;
+    context.strokeStyle = ring.color;
+    context.shadowColor = ring.color;
+    context.shadowBlur = 18;
+    context.lineWidth = 3;
+    context.beginPath();
+    context.arc(ring.x, ring.y, ring.size, 0, Math.PI * 2);
+    context.stroke();
+  }
+  for (const popup of gameplay.scorePopups) {
+    context.globalAlpha = popup.life;
+    context.fillStyle = popup.color;
+    context.shadowColor = popup.color;
+    context.shadowBlur = 16;
+    context.fillText(popup.text, popup.x, popup.y);
+  }
+  context.restore();
 }
 
 function closeGuideModal() {
@@ -1635,4 +1880,25 @@ function saveCompletedLevel(levelIndex) {
   try {
     localStorage.setItem("ballBounceCompleted", JSON.stringify(gameplay.completedLevels));
   } catch (_error) {}
+}
+
+// New code changes
+addImpactRing(480, 270, "#ffe66d", 80);
+addScorePopup("LEVEL COMPLETE +500", 480, 230, "#ffe66d");
+
+function animate(time) {
+  const delta = Math.min((time - previousTime) / 1000 || 0, 0.033);
+  previousTime = time;
+  drawBackground(time);
+
+  if (!gameplay.started && !gameplay.gameOver && !gameplay.levelComplete) {
+    drawOpeningBall(time);
+  } else if (gameplay.started && !gameplay.paused) {
+    updateGameplay(delta, time);
+    drawGameplay(time);
+  } else {
+    drawGameplay(time);
+  }
+
+  requestAnimationFrame(animate);
 }
