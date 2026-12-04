@@ -1833,3 +1833,13 @@ function getBalancedLevel(levelIndex) {
   level.difficultyTier = levelIndex <= 2 ? "NEON BASICS" : levelIndex <= 5 ? "MOMENTUM" : levelIndex <= 8 ? "OBSTACLE" : levelIndex <= 11 ? "PRECISION" : "MASTER ARCADE";
   return level;
 }
+
+function saveCompletedLevel(levelIndex) {
+  if (!Number.isInteger(levelIndex) || levelIndex < 0 || levelIndex >= LEVELS.length) return;
+  if (!gameplay.completedLevels.includes(levelIndex)) {
+    gameplay.completedLevels.push(levelIndex);
+  }
+  try {
+    localStorage.setItem("ballBounceCompleted", JSON.stringify(gameplay.completedLevels));
+  } catch (_error) {}
+}

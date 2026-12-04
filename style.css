@@ -15,9 +15,10 @@ html, body { min-height: 100%; }
 body {
   margin: 0;
   min-height: 100vh;
+  min-height: 100dvh;
   display: grid;
   place-items: center;
-  overflow-x: hidden;
+  overflow: hidden;
   color: #fff;
   font-family: "Trebuchet MS", Arial, sans-serif;
   background:
@@ -41,7 +42,8 @@ button { font: inherit; }
 button:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
 
 .arcade-shell {
-  width: min(1120px, calc(100vw - 32px));
+  width: min(1120px, calc(100vw - 32px), calc((100dvh - 32px) * 16 / 10.65));
+  max-height: calc(100dvh - 32px);
   padding: 18px;
   border: 1px solid rgba(53, 242, 255, 0.28);
   border-radius: 24px;
@@ -340,30 +342,74 @@ kbd { border: 1px solid #75688e; border-radius: 4px; padding: 1px 5px; color: va
 @keyframes starPulse { to { opacity: 1; filter: drop-shadow(0 0 8px currentColor); } }
 
 @media (max-width: 600px) {
-  .arcade-shell { width: calc(100vw - 16px); padding: 10px; border-radius: 16px; }
-  .game-header { min-height: 54px; padding: 0 4px 10px; }
-  .brand { gap: 8px; }
-  .brand h1 { max-width: 110px; line-height: 1.05; }
-  .brand-mark { width: 14px; height: 14px; }
-  .sound-toggle { margin-right: 8px; padding: 6px 8px; }
-  #soundLabel { display: none; }
-  .game-frame { border-radius: 9px; }
-  .tagline { margin: 12px 0 14px; }
-  .start-button { height: 46px; }
-  .guide-grid { grid-template-columns: 1fr; gap: 6px; }
-  .guide-grid article { min-height: 0; padding: 8px; }
-  .guide-grid p { font-size: 0.62rem; }
-  .guide-grid h3 { display: inline; margin: 0 0 0 8px; }
-  .guide-card { max-height: 92%; overflow: auto; }
-  .status-bar { min-height: 44px; }
-  .game-hud { grid-template-columns: 74px minmax(120px, 1fr) 74px; gap: 7px; top: 8px; left: 8px; right: 8px; }
+  .arcade-shell {
+    width: min(calc(100vw - 16px), calc((100dvh - 16px) * 16 / 10.65));
+    max-height: calc(100dvh - 16px);
+    padding: 7px;
+  }
+  .game-header { min-height: 46px; padding: 0 2px 6px; }
+  .brand h1 { max-width: 82px; font-size: 0.86rem; }
+  .brand-mark { width: 12px; height: 12px; }
+  .sound-toggle { min-height: 32px; margin-right: 4px; padding: 5px 7px; }
+  .pause-button { width: 32px; height: 32px; margin-right: 4px; }
+  .level-readout strong { font-size: 1.15rem; }
+  .level-readout span { font-size: 0.48rem; }
+  .level-readout small { font-size: 0.56rem; }
+  .status-bar { min-height: 34px; padding: 6px 3px 0; font-size: 0.58rem; }
+  .opening-content { width: 94%; }
+  .opening-content .eyebrow { margin-bottom: 4px; }
+  .animated-title { font-size: clamp(2.1rem, 13vw, 3.8rem); }
+  .tagline { margin: 7px 0 8px; font-size: 0.58rem; }
+  .control-instructions { display: none; }
+  .menu-actions { gap: 4px; }
+  .menu-actions .start-button { width: min(220px, 70%); height: 38px; font-size: 0.66rem; }
+  .guide-button { padding: 3px 8px; }
+  .game-hud { top: 5px; left: 5px; right: 5px; grid-template-columns: 58px minmax(100px, 1fr) 58px; gap: 4px; }
   .game-hud .hud-score,
-  .game-hud .hud-lives { min-width: 74px; }
-  .game-hud strong { font-size: 0.78rem; }
-  .game-hud .hud-objective strong { font-size: 0.52rem; }
-  .game-hud span { font-size: 0.48rem; }
-  .level-progress { left: 8px; right: 8px; bottom: -22px; }
-  .hud-feedback { top: 70px; min-width: 130px; padding: 6px 10px; font-size: 0.52rem; }
+  .game-hud .hud-lives { min-width: 58px; }
+  .level-progress { left: 5px; right: 5px; bottom: -16px; }
+  .level-progress-track { height: 2px; }
+  .hud-feedback { top: 48px; }
+  .level-map-button { left: 6px; top: 6px; min-height: 28px; padding: 5px 7px; }
+  .touch-controls { left: 6px; bottom: 6px; }
+  .touch-controls button { width: 40px; height: 40px; }
+  .restart-button { right: 6px; bottom: 6px; width: 38px; height: 38px; }
+  .guide-card,
+  .game-over-card,
+  .level-map-card {
+    max-height: calc(100% - 12px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .guide-modal,
+  .game-over-modal { padding: 8px; }
+  .game-over-card { width: min(390px, 94%); padding: 12px 14px 14px; }
+  .game-over-card h2 { margin-bottom: 6px; }
+  .modal-icon { width: 38px; height: 38px; margin-bottom: 5px; }
+  .game-over-score { margin-bottom: 8px; }
+  .level-grid { grid-template-columns: repeat(5, 1fr); gap: 5px; }
+  .level-grid button { min-height: 48px; }
+  .level-grid button small { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+
+@media (max-height: 520px) {
+  body { place-items: center; }
+  .arcade-shell {
+    width: min(calc(100vw - 16px), calc((100dvh - 16px) * 16 / 10.2));
+    max-height: calc(100dvh - 16px);
+  }
+  .game-header { min-height: 42px; padding-bottom: 5px; }
+  .status-bar { min-height: 30px; padding-top: 4px; }
+  .control-instructions { display: none; }
+  .animated-title { font-size: clamp(2.4rem, 9vh, 4.2rem); }
+  .tagline { margin: 6px 0 8px; }
+  .guide-card,
+  .level-map-card,
+  .game-over-card { max-height: 92%; overflow-y: auto; }
+}
+
+@media (orientation: portrait) and (max-width: 600px) {
+  .level-grid { grid-template-columns: repeat(3, 1fr); }
 }
 
 .game-hud[hidden], .restart-button[hidden] { display: none; }
