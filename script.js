@@ -457,7 +457,12 @@ const musicToggle = document.getElementById("musicToggle");
 const musicLabel = document.getElementById("musicLabel");
 const pauseButton = document.getElementById("pauseButton");
 const pauseModal = document.getElementById("pauseModal");
-const resumeButton = document.getElementById("resumeButton");
+const pauseRestartButton = document.getElementById("pauseRestartButton");
+const levelMapButton = document.getElementById("levelMapButton");
+const levelMapModal = document.getElementById("levelMapModal");
+const closeLevelMap = document.getElementById("closeLevelMap");
+const levelGrid = document.getElementById("levelGrid");
+const bestScoreValue = document.getElementById("bestScoreValue");
 const touchLeft = document.getElementById("touchLeft");
 const touchRight = document.getElementById("touchRight");
 
@@ -792,7 +797,7 @@ function completeLevel() {
     levelCompleteModal.hidden = true;
     restartButton.hidden = true;
     statusText.textContent = "VICTORY // NEON MASTER";
-    playTone(880, 0.35);
+    playVictoryChord();
     return;
   }
 
@@ -808,7 +813,7 @@ function completeLevel() {
   }, 430);
   restartButton.hidden = true;
   statusText.textContent = `LEVEL ${String(gameplay.currentLevel + 1).padStart(2, "0")} COMPLETE`;
-  playTone(760, 0.18);
+  playSuccessChord();
 }
 
 function hitTarget(target) {
@@ -902,6 +907,11 @@ function loseLife() {
     gameOverModal.hidden = false;
     restartButton.hidden = true;
     statusText.textContent = "GAME OVER";
+    playGameOverTone();
+    try {
+      const bestScore = Number(localStorage.getItem("ballBounceBestScore") || 0);
+      if (gameplay.score > bestScore) localStorage.setItem("ballBounceBestScore", String(gameplay.score));
+    } catch (_error) {}
   } else {
     resetBall();
     statusText.textContent = `LIVES LEFT // ${gameplay.lives}`;
@@ -1395,12 +1405,40 @@ function togglePause(forceResume = false) {
   playTone(gameplay.paused ? 220 : 520, 0.08);
 }
 
+function playSuccessChord() {
+  playTone(523.25, 0.16);
+  window.setTimeout(() => playTone(659.25, 0.16), 90);
+  window.setTimeout(() => playTone(783.99, 0.22), 180);
+}
+
+function playGameOverTone() {
+  playTone(220, 0.18);
+  window.setTimeout(() => playTone(164.81, 0.22), 110);
+  window.setTimeout(() => playTone(110, 0.32), 220);
+}
+
+function playVictoryChord() {
+  [523.25, 659.25, 783.99, 1046.5].forEach((frequency, index) => {
+    window.setTimeout(() => playTone(frequency, 0.28), index * 110);
+  });
+}
+
+function stopMusicLoop() {
+  window.clearInterval(musicTimer);
+}
+
 function toggleMusic() {
   gameplay.musicEnabled = !gameplay.musicEnabled;
   musicToggle.setAttribute("aria-pressed", String(gameplay.musicEnabled));
   musicToggle.setAttribute("aria-label", gameplay.musicEnabled ? "Turn music off" : "Turn music on");
   musicLabel.textContent = gameplay.musicEnabled ? "MUSIC ON" : "MUSIC OFF";
-  if (gameplay.musicEnabled) playTone(330, 0.14);
+  if (gameplay.musicEnabled) {
+    ensureAudioContext();
+    startMusicLoop();
+    playTone(330, 0.14);
+  } else {
+    stopMusicLoop();
+  }
 }
 
 function toggleSound() {
@@ -1408,158 +1446,65 @@ function toggleSound() {
   soundToggle.setAttribute("aria-pressed", String(gameplay.soundEnabled));
   soundToggle.setAttribute("aria-label", gameplay.soundEnabled ? "Turn sound off" : "Turn sound on");
   soundLabel.textContent = gameplay.soundEnabled ? "SOUND ON" : "SOUND OFF";
-  if (gameplay.soundEnabled) playTone(660);
-}
-
-function initializeGame() {
-  levelValue.textContent = String(GAME_CONFIG.level).padStart(2, "0");
-  phaseValue.textContent = String(GAME_CONFIG.phase).padStart(2, "0");
-  statusText.textContent = "SYSTEM READY";
-  gameplay.levelData = LEVELS[0];
-  createOpeningParticles();
-   resizeCanvas();
-  updateHud();
-  requestAnimationFrame(animate);
-}
-
-startButton.addEventListener("click", startGame);
-guideStartButton.addEventListener("click", startGame);
-restartButton.addEventListener("click", restartGame);
-restartGameButton.addEventListener("click", restartGame);
-victoryRestartButton.addEventListener("click", () => {
-  victoryModal.hidden = true;
-  restartGame();
-});
-nextLevelButton.addEventListener("click", () => {
-  if (gameplay.currentLevel >= LEVELS.length - 1) {
-    levelCompleteModal.hidden = true;
-    loadLevel(gameplay.unlockedLevel);
-  } else {
-    const nextIndex = gameplay.currentLevel + 1;
-    if (nextIndex > gameplay.unlockedLevel) return;
-    levelCompleteModal.hidden = true;
-    gameplay.paused = false;
-    pauseModal.hidden = true;
-    pauseButton.textContent = "Ⅱ";
-    gameplay.started = true;
-    loadLevel(nextIndex);
+  if (gameplay.soundEnabled) {
+    ensureAudioContext();
+    playTone(660);
   }
-  statusText.textContent = "GAME ACTIVE";
-});
-guideButton.addEventListener("click", () => {
-  guideModal.hidden = false;
-  closeGuide.focus();
+}
+
+function renderLevelMap() {
+  if (!levelGrid) return;
+  levelGrid.replaceChildren();
+  let bestScore = 0;
+  try {
+    bestScore = Number(localStorage.getItem("ballBounceBestScore") || 0);
+  } catch (_error) {}
+  if (bestScoreValue) bestScoreValue.textContent = String(Math.max(bestScore, gameplay.score)).padStart(4, "0");
+
+  LEVELS.forEach((level, index) => {
+    const button = document.createElement("button");
+    const unlocked = index <= gameplay.unlockedLevel;
+    button.type = "button";
+    button.disabled = !unlocked;
+    button.className = `${unlocked ? "" : "locked"}${index === gameplay.currentLevel ? " current" : ""}`.trim();
+    button.innerHTML = `<strong>${String(index + 1).padStart(2, "0")}</strong><small>${unlocked ? level.name : "LOCKED"}</small>`;
+    button.setAttribute("aria-label", unlocked ? `Play level ${index + 1}: ${level.name}` : `Level ${index + 1} locked`);
+    button.addEventListener("click", () => {
+      if (!unlocked) return;
+      levelMapModal.hidden = true;
+      gameplay.started = true;
+      gameplay.paused = false;
+      gameplay.gameOver = false;
+      gameplay.levelComplete = false;
+      pauseModal.hidden = true;
+      gameHud.hidden = false;
+      openingScreen.classList.add("hidden");
+      restartButton.hidden = false;
+      loadLevel(index);
+      statusText.textContent = "GAME ACTIVE";
+      playTone(620, 0.12);
+    });
+    levelGrid.appendChild(button);
+  });
+}
+
+function openLevelMap() {
+  if (!levelMapModal) return;
+  renderLevelMap();
+  levelMapModal.hidden = false;
+  closeLevelMap?.focus();
   playTone(480, 0.06);
-});
-closeGuide.addEventListener("click", closeGuideModal);
-guideModal.addEventListener("click", (event) => {
-  if (event.target === guideModal) closeGuideModal();
-});
-soundToggle.addEventListener("click", toggleSound);
-musicToggle.addEventListener("click", toggleMusic);
-pauseButton.addEventListener("click", () => togglePause());
-resumeButton.addEventListener("click", () => togglePause(true));
-
-window.addEventListener("keydown", (event) => {
-  const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
-  if (key === "p" || event.key === "Escape") {
-    if (!guideModal.hidden) {
-      closeGuideModal();
-    } else {
-      event.preventDefault();
-      togglePause();
-    }
-    return;
-  }
-  gameplay.keys.add(key);
-  if (event.key === "r" || event.key === "R") restartGame();
-});
-window.addEventListener("keyup", (event) => {
-  const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
-  gameplay.keys.delete(key);
-});
-
-function bindTouchButton(button, key) {
-  const press = (event) => {
-    event.preventDefault();
-    if (!gameplay.started || gameplay.paused) return;
-    button.setPointerCapture?.(event.pointerId);
-    gameplay.keys.add(key);
-  };
-  const release = (event) => {
-    event.preventDefault();
-    gameplay.keys.delete(key);
-  };
-  button.addEventListener("pointerdown", press);
-  button.addEventListener("pointerup", release);
-  button.addEventListener("pointercancel", release);
-  button.addEventListener("pointerleave", release);
 }
 
-bindTouchButton(touchLeft, "ArrowLeft");
-bindTouchButton(touchRight, "ArrowRight");
+function closeLevelMapModal() {
+  if (!levelMapModal) return;
+  levelMapModal.hidden = true;
+  levelMapButton?.focus();
+}
 
-canvas.addEventListener("pointerdown", (event) => {
-  if (!gameplay.started || gameplay.paused) return;
-  event.preventDefault();
-  canvas.setPointerCapture?.(event.pointerId);
-  updatePaddleFromPointer(event);
+pauseRestartButton?.addEventListener("click", restartGame);
+levelMapButton?.addEventListener("click", openLevelMap);
+closeLevelMap?.addEventListener("click", closeLevelMapModal);
+levelMapModal?.addEventListener("click", (event) => {
+  if (event.target === levelMapModal) closeLevelMapModal();
 });
-canvas.addEventListener("pointermove", updatePaddleFromPointer);
-canvas.addEventListener("pointerup", (event) => {
-  updatePaddleFromPointer(event);
-  canvas.releasePointerCapture?.(event.pointerId);
-});
-canvas.addEventListener("touchstart", (event) => event.preventDefault(), { passive: false });
-canvas.addEventListener("touchmove", (event) => event.preventDefault(), { passive: false });
-
-window.addEventListener("resize", resizeCanvas);
-window.addEventListener("DOMContentLoaded", initializeGame);
-
-function isHazardActive(hazard, time) {
-  if (!hazard.timed) return true;
-  const interval = hazard.interval || 2000;
-  const elapsed = (time + (hazard.phase || 0)) % (interval * 2);
-  return elapsed < interval;
-}
-
-function getSurpriseGapOffset(platform, time) {
-  if (!platform.surpriseGap) return 0;
-  const pulse = Math.sin(time * 0.0035 + (platform.phase || 0));
-  return pulse * 24;
-}
-
-function applyMagneticFields(delta, time) {
-  const fields = gameplay.levelData.magneticFields || [];
-  for (const field of fields) {
-    const dx = field.x - gameplay.ballX;
-    const dy = field.y - gameplay.ballY;
-    const distance = Math.sqrt(dx * dx + dy * dy) || 1;
-    if (distance >= field.radius) continue;
-    const strength = (1 - distance / field.radius) * field.force * delta;
-    const direction = field.mode === "repel" ? -1 : 1;
-    gameplay.ballVX += dx / distance * strength * direction;
-    gameplay.ballVY += dy / distance * strength * direction;
-  }
-}
-
-function applyRotatingField(delta, time) {
-  if (!gameplay.levelData.rotatingField) return;
-  const centerX = 480;
-  const centerY = 270;
-  const dx = gameplay.ballX - centerX;
-  const dy = gameplay.ballY - centerY;
-  const distance = Math.sqrt(dx * dx + dy * dy) || 1;
-  if (distance > 230) return;
-  const spin = Math.sin(time * 0.0012) * 180 * delta;
-  gameplay.ballVX += (-dy / distance) * spin;
-  gameplay.ballVY += (dx / distance) * spin;
-}
-
-function updatePaddleFromPointer(event) {
-  if (!gameplay.started || gameplay.paused) return;
-  const rect = canvas.getBoundingClientRect();
-  if (!rect.width) return;
-  const localX = (event.clientX - rect.left) * (GAME_CONFIG.targetWidth / rect.width);
-  gameplay.paddleX = Math.max(20, Math.min(GAME_CONFIG.targetWidth - gameplay.paddleWidth - 20, localX - gameplay.paddleWidth * 0.5));
-}

@@ -44,6 +44,11 @@
             <strong>BOUNCE</strong>
           </h2>
           <p class="tagline">Keep the ball alive. Own the neon.</p>
+          <div class="control-instructions" aria-label="Quick controls">
+            <div><span>MOVE</span><b><kbd>←</kbd> <kbd>→</kbd></b><small>or <kbd>A</kbd> <kbd>D</kbd></small></div>
+            <div><span>TOUCH</span><b>DRAG / ‹ ›</b><small>Move the paddle</small></div>
+            <div><span>PAUSE</span><b><kbd>P</kbd> / <kbd>ESC</kbd></b><small>Restart: <kbd>R</kbd></small></div>
+          </div>
           <div class="menu-actions">
             <button id="startButton" class="start-button" type="button">
               <span>START GAME</span>
@@ -103,8 +108,22 @@
 
       <button id="restartButton" class="restart-button" type="button" aria-label="Restart game" hidden>↻</button>
 
+      <div id="pauseModal" class="game-over-modal pause-modal" role="dialog" aria-modal="true" aria-labelledby="pauseTitle" hidden>
+        <div class="game-over-card pause-card">
+          <div class="modal-icon pause-icon" aria-hidden="true">Ⅱ</div>
+          <p class="eyebrow">RUN SUSPENDED</p>
+          <h2 id="pauseTitle">PAUSED</h2>
+          <p class="pause-tip">Press <kbd>P</kbd> or <kbd>ESC</kbd> to resume</p>
+          <div class="modal-actions">
+            <button id="resumeButton" class="start-button" type="button"><span>RESUME</span><b aria-hidden="true">▶</b></button>
+            <button id="pauseRestartButton" class="secondary-button" type="button">RESTART RUN <span aria-hidden="true">↻</span></button>
+          </div>
+        </div>
+      </div>
+
       <div id="levelCompleteModal" class="game-over-modal" role="dialog" aria-modal="true" aria-labelledby="levelCompleteTitle" hidden>
-        <div class="game-over-card">
+        <div class="game-over-card state-card complete-card">
+          <div class="modal-icon" aria-hidden="true">✓</div>
           <p class="eyebrow">LEVEL SECURED</p>
           <h2 id="levelCompleteTitle">COMPLETE</h2>
           <p class="game-over-score">NEXT STAGE <strong id="completeLevelValue">02</strong></p>
@@ -113,7 +132,8 @@
       </div>
 
       <div id="gameOverModal" class="game-over-modal" role="dialog" aria-modal="true" aria-labelledby="gameOverTitle" hidden>
-        <div class="game-over-card">
+        <div class="game-over-card state-card danger-card">
+          <div class="modal-icon" aria-hidden="true">×</div>
           <p class="eyebrow">RUN TERMINATED</p>
           <h2 id="gameOverTitle">GAME OVER</h2>
           <p class="game-over-score">SCORE <strong id="finalScore">0000</strong></p>
@@ -122,7 +142,8 @@
       </div>
 
       <div id="victoryModal" class="game-over-modal" role="dialog" aria-modal="true" aria-labelledby="victoryTitle" hidden>
-        <div class="game-over-card victory-card">
+        <div class="game-over-card state-card victory-card">
+          <div class="modal-icon" aria-hidden="true">★</div>
           <p class="eyebrow">ALL PHASES COMPLETE</p>
           <h2 id="victoryTitle">NEON MASTER</h2>
           <p class="game-over-score">FINAL SCORE <strong id="victoryScore">0000</strong></p>
@@ -130,12 +151,16 @@
         </div>
       </div>
 
-      <div id="pauseModal" class="game-over-modal pause-modal" role="dialog" aria-modal="true" aria-labelledby="pauseTitle" hidden>
-        <div class="game-over-card">
-          <p class="eyebrow">RUN SUSPENDED</p>
-          <h2 id="pauseTitle">PAUSED</h2>
-          <p class="game-over-score"><kbd>P</kbd> OR <kbd>ESC</kbd> TO RESUME</p>
-          <button id="resumeButton" class="start-button" type="button"><span>RESUME</span><b aria-hidden="true">▶</b></button>
+      <button id="levelMapButton" class="level-map-button" type="button" aria-label="Open level map">15 LEVELS</button>
+
+      <div id="levelMapModal" class="guide-modal level-map-modal" role="dialog" aria-modal="true" aria-labelledby="levelMapTitle" hidden>
+        <div class="guide-card level-map-card">
+          <button id="closeLevelMap" class="close-guide" type="button" aria-label="Close level map">×</button>
+          <p class="eyebrow">SEQUENTIAL ARCHIVE</p>
+          <h2 id="levelMapTitle">LEVEL MAP</h2>
+          <p class="map-score">BEST SCORE <strong id="bestScoreValue">0000</strong></p>
+          <div id="levelGrid" class="level-grid" aria-label="Level selection"></div>
+          <p class="map-rule">Complete each level to unlock the next stage.</p>
         </div>
       </div>
 
